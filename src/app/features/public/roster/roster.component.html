@@ -295,6 +295,96 @@
     </nav>
     }
 
+    <!-- Staff only (T-0317). The public table above leaves off applicants,
+         pending members, mercenaries, and banned or suspended members — for
+         everyone, staff included. This page is also where they are moderated,
+         so staff get them here instead, from the authenticated roster's
+         `listing=unlisted` filter: the server's rule, not one re-derived here.
+         No row links to a profile — none of these members has a public one. -->
+    @if (canSeeUnlisted && unlisted.length > 0) {
+    <section class="panel roster-panel roster-unlisted" aria-labelledby="roster-unlisted-title">
+        <div class="panel-header">
+            <h2 id="roster-unlisted-title" class="panel-title roster-unlisted-title">
+                Not on the public roster
+            </h2>
+            <span class="admin-label">Staff only</span>
+        </div>
+        <p class="roster-unlisted-lede">
+            Mercenaries, applicants, and banned or suspended members are hidden from the public
+            roster and have no public profile. They are listed here so you can still manage them.
+        </p>
+        <div class="table-scroll">
+            <table class="hf-table roster-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Member</th>
+                        <th scope="col">Rank</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Status</th>
+                        <th class="roster-th-actions"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of unlisted; track row.id) {
+                    <tr class="roster-unlisted-row">
+                        <td class="col-member">
+                            <span class="roster-member-plate">
+                                <hf-avatar
+                                    [name]="row.inGameName"
+                                    [avatarUrl]="row.avatarUrl"
+                                    [size]="32"
+                                ></hf-avatar>
+                                <span class="roster-member-name">{{ row.inGameName }}</span>
+                            </span>
+                        </td>
+                        <td data-label="Rank">
+                            <div class="row roster-rank-cell">
+                                <hf-rank-icon
+                                    [imageUrl]="row.rankImageUrl"
+                                    [name]="row.rank"
+                                    [size]="20"
+                                ></hf-rank-icon>
+                                <span class="roster-rank-label">{{ row.rank || '—' }}</span>
+                            </div>
+                        </td>
+                        <td data-label="Role">
+                            <span class="badge" [ngClass]="getRoleClass(row.role)"
+                                >{{ row.role }}</span
+                            >
+                        </td>
+                        <td data-label="Status">
+                            @let ds = deriveStatus(row);
+                            <span
+                                class="badge"
+                                [ngClass]="statusVariant(ds)"
+                                [title]="statusTooltip(row)"
+                                >{{ ds }}</span
+                            >
+                        </td>
+                        <!-- Kept on mobile, unlike the public table's: a card
+                             there opens the profile, where the actions live —
+                             and these members have no profile to open. -->
+                        <td class="col-actions roster-unlisted-actions">
+                            @if (canActOnUnlisted(row)) {
+                            <button
+                                type="button"
+                                class="btn btn-icon btn-ghost btn-sm"
+                                title="Actions"
+                                [attr.aria-label]="'Member actions for ' + row.inGameName"
+                                (click)="openUnlistedActions(row)"
+                            >
+                                ···
+                            </button>
+                            }
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    }
+
     <!-- Admin action modal. Reachable from a public page, but only ever with a
          signed-in staff session — `selectedMember` is set from the enriched row. -->
     <hf-admin-action-modal

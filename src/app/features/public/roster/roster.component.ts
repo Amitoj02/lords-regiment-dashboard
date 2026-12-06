@@ -5,12 +5,13 @@ import { Router } from '@angular/router';
 import { Subject, catchError, debounceTime, of, switchMap, tap } from 'rxjs';
 import {
     Member,
+    canManageMembers,
     canOpenAdminActions,
     deriveMemberStatus,
     statusTooltip,
     statusVariant,
 } from '../../../core/models/member.model';
-import { PublicMember } from '../../../core/models/public-member.model';
+import { PublicMember, publicMedalsFrom } from '../../../core/models/public-member.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { MembersService } from '../../../core/services/members.service';
 import {
@@ -49,6 +50,16 @@ export const SEARCH_DEBOUNCE_MS = 300;
  * sees — a member whose session expired mid-browse still gets to read the
  * roster.
  *
+ * ── WHO IS NOT IN THE TABLE, AND WHERE STAFF FIND THEM ──────────────────────
+ * The public endpoint leaves off applicants, pending members, mercenaries, and
+ * banned or currently suspended members (backend T-0310) — for every caller,
+ * staff included, because the response is identical for everyone. But this page
+ * is also where staff moderate, so a hidden member would otherwise be out of
+ * reach: no mercenary to promote, no ban to lift. Staff therefore get a second,
+ * staff-only list under the table, fetched from the authenticated roster with
+ * the server's own `listing=unlisted` filter. Which list a member sits in is the
+ * server's call every time — after an admin action both are simply refetched.
+ *
  * ── WHY EVERY ROW CARRIES A REAL ANCHOR ─────────────────────────────────────
  * This page is the entire link graph into `/u/:handle`. The row used to be a
  * `<tr role="button">` with a click handler, which no crawler can follow and no
@@ -66,6 +77,12 @@ export const SEARCH_DEBOUNCE_MS = 300;
 export class RosterComponent implements OnInit {
     /** The current page of the PUBLIC projection — the body of the table. */
     members: PublicMember[] = [];
+
+    /**
+     * Members the public roster leaves off, for staff to manage (T-0317). Always
+     * empty for anyone else — it is not even fetched without the capability.
+     */
+    unlisted: Member[] = [];
 
     /** The member whose admin-action modal is open (null = closed). */
     selectedMember: Member | null = null;
@@ -204,6 +221,7 @@ export class RosterComponent implements OnInit {
             });
 
         this.loadEnrichment();
+        this.loadUnlisted();
         // Tags before the fetch, so a navigation onto this route never leaves the
         // previous page's title and canonical in the document.
         this.applySeo();
@@ -222,6 +240,15 @@ export class RosterComponent implements OnInit {
     }
 
     private applyPage(result: PublicRosterPage): void {
+        // A refetch after an admin action can land past the end: the only row on
+        // the last page was just taken off the public roster. Step back to the
+        // new last page rather than show an empty roll under a non-zero total.
+        // Strictly decreasing, so this can never loop.
+        const lastPage = Math.max(1, Math.ceil(result.total / this.pageSize));
+        if (result.members.length === 0 && result.page > lastPage) {
+            this.load(lastPage);
+            return;
+        }
         this.members = result.members;
         this.total = result.total;
         this.page = result.page;
@@ -242,11 +269,17 @@ export class RosterComponent implements OnInit {
      * The signed-in extras. One authenticated call, once — and never on the
      * anonymous path, because a 401 from a public page is a real bug: the JWT
      * interceptor reads one as a dead session and ejects the visitor to /login.
+     *
+     * Only the LISTED side of the roster (T-0317): enrichment is looked up by
+     * the ids in the public table, so a hidden member's row could never be used
+     * — it would only spend the 100-row page, put a rank in the filter that
+     * matches nobody (the Mercenary rank, say), and ship a banned member's
+     * details to every signed-in browser for nothing.
      */
     private loadEnrichment(): void {
         if (!this.auth.isAuthenticated()) return;
         this.membersService
-            .getAll()
+            .getAll('listed')
             .pipe(
                 catchError(() => of([] as Member[])),
                 takeUntilDestroyed(this.destroyRef),
@@ -254,6 +287,37 @@ export class RosterComponent implements OnInit {
             .subscribe((rows) => {
                 this.enrichment = new Map(rows.map((m) => [m.id, m]));
                 this.rankOptions = this.deriveRankOptions(rows);
+            });
+    }
+
+    /**
+     * Whether this viewer gets the staff-only list of hidden members. The same
+     * capability pair the admin-action modal needs, because opening that modal
+     * is the only thing the list is for.
+     */
+    get canSeeUnlisted(): boolean {
+        return (
+            this.auth.isAuthenticated() &&
+            canManageMembers((capability) => this.auth.hasCapability(capability))
+        );
+    }
+
+    /**
+     * The members the public roster leaves off (T-0317) — staff only, and never
+     * fetched otherwise. A failure leaves the list empty: the public table above
+     * is unaffected, and a list that did not load must not read as an error on
+     * a page most people use for something else.
+     */
+    private loadUnlisted(): void {
+        if (!this.canSeeUnlisted) return;
+        this.membersService
+            .getAll('unlisted')
+            .pipe(
+                catchError(() => of([] as Member[])),
+                takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe((rows) => {
+                this.unlisted = rows;
             });
     }
 
@@ -358,21 +422,47 @@ export class RosterComponent implements OnInit {
         this.selectedMember = this.enriched(member);
     }
 
+    /** The same gate as {@link canActOn}, for a row of the staff-only hidden list. */
+    canActOnUnlisted(row: Member): boolean {
+        return canOpenAdminActions(row, (c) => this.auth.hasCapability(c));
+    }
+
+    openUnlistedActions(row: Member): void {
+        if (!this.canActOnUnlisted(row)) return;
+        this.selectedMember = row;
+    }
+
     /**
-     * Fold an admin action's result back in without a refetch. The modal hands
-     * back the AUTHENTICATED member, and the three things it can change — role,
-     * rank and medals — are all on the public row too, so both projections have
-     * to be updated or the rank cell keeps showing the pre-promotion rank.
+     * An admin action landed. The modal hands back the AUTHENTICATED member.
      *
-     * A ban or a suspension additionally removes the member from the public
-     * roster: that is the API's exclusion predicate, and it takes effect on the
-     * next fetch. We deliberately do not drop the row here — re-deriving the
-     * server's predicate client-side is how the two drift apart.
+     * It is folded into whichever list holds it straight away, so the role, rank
+     * and medals the action changed show at once. Then both lists are refetched,
+     * because the action may have moved the member ACROSS the line — a ban or a
+     * suspension takes them off the public roster, an unban or a promotion out
+     * of Mercenary puts them back — and which side they land on is the server's
+     * call. Re-deriving its listing rule here is how the two would drift apart.
+     *
+     * The refetch cannot be answered from the browser's cache: the write already
+     * told `PublicMembersService` to skip it (see `markStale`), so the page that
+     * comes back is the one the server holds now, and it replaces the stale copy.
      */
     onMemberUpdated(updated: Member): void {
         this.enrichment.set(updated.id, updated);
         this.enrichment = new Map(this.enrichment);
+        this.unlisted = this.unlisted.map((row) => (row.id === updated.id ? updated : row));
 
+        this.patchPublicRow(updated);
+
+        this.load(this.page);
+        this.loadUnlisted();
+    }
+
+    /**
+     * Copy what an admin action can change onto the PUBLIC row, if the member is
+     * in the table. Role, rank and medals are on both projections, so without
+     * this the rank cell would show the pre-promotion rank until the refetch.
+     */
+    private patchPublicRow(updated: Member): void {
         const index = this.members.findIndex((m) => m.id === updated.id);
         if (index === -1) return;
         const row = this.members[index];
@@ -383,18 +473,7 @@ export class RosterComponent implements OnInit {
                 role: updated.role,
                 rank: updated.rank || null,
                 rankImageUrl: updated.rankImageUrl ?? null,
-                medals: (updated.medalAwards ?? []).map((award) => ({
-                    id: award.id,
-                    medalId: award.medalId,
-                    title: award.title,
-                    glyph: award.glyph,
-                    imageUrl: award.imageUrl ?? null,
-                    // The public shape carries the medal's CATALOGUE criteria.
-                    // The per-award citation (`detail`) is signed-in only and has
-                    // no field to go in here.
-                    description: award.description ?? null,
-                    awardedAt: award.awardedAt,
-                })),
+                medals: publicMedalsFrom(updated.medalAwards),
             },
             ...this.members.slice(index + 1),
         ];

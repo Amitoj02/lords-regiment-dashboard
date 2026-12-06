@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Observable } from 'rxjs';
 import { MembersService } from './members.service';
+import { PublicMembersService } from './public-members.service';
 import { ApiMember, ApiMemberMedal } from '../models/api.model';
 import { Member } from '../models/member.model';
 
@@ -222,5 +224,121 @@ describe('MembersService medal awards (T-0286)', () => {
             'md-senior',
             'md-junior',
         ]);
+    });
+});
+
+/**
+ * T-0317. The authenticated roster can be narrowed to either side of the PUBLIC
+ * roster's line — the server's rule (backend T-0310), never one re-derived here.
+ */
+describe('MembersService listing filter (T-0317)', () => {
+    let service: MembersService;
+    let httpMock: HttpTestingController;
+    const page = {
+        data: [],
+        meta: { page: 1, limit: 100, total: 0, totalPages: 0, hasNext: false, hasPrev: false },
+    };
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
+        });
+        service = TestBed.inject(MembersService);
+        httpMock = TestBed.inject(HttpTestingController);
+    });
+
+    afterEach(() => httpMock.verify());
+
+    it('asks for the members the public roster shows', () => {
+        service.getAll('listed').subscribe();
+        httpMock.expectOne('/api/members?listing=listed&limit=100').flush(page);
+    });
+
+    it('asks for the members the public roster leaves off', () => {
+        service.getAll('unlisted').subscribe();
+        httpMock.expectOne('/api/members?listing=unlisted&limit=100').flush(page);
+    });
+
+    it('sends no listing at all when none is asked for — everyone', () => {
+        service.getAll().subscribe();
+        httpMock.expectOne('/api/members?limit=100').flush(page);
+    });
+});
+
+/**
+ * T-0317. Every write can change what the PUBLIC projection says about a member
+ * — whether they are on it at all, first of all — so a successful one tells the
+ * public reads to stop trusting the browser's cached copies.
+ */
+describe('MembersService writes mark the public reads stale (T-0317)', () => {
+    let service: MembersService;
+    let httpMock: HttpTestingController;
+    let markStale: jasmine.Spy;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
+        });
+        service = TestBed.inject(MembersService);
+        httpMock = TestBed.inject(HttpTestingController);
+        markStale = spyOn(TestBed.inject(PublicMembersService), 'markStale');
+    });
+
+    afterEach(() => httpMock.verify());
+
+    const writes: [string, (s: MembersService) => Observable<unknown>, string, object][] = [
+        ['ban', (s) => s.ban('m1', 'Desertion'), '/api/members/m1/ban', apiMember()],
+        [
+            'suspend',
+            (s) => s.suspend('m1', '2026-12-31T00:00:00.000Z'),
+            '/api/members/m1/suspend',
+            apiMember(),
+        ],
+        ['unban', (s) => s.unban('m1'), '/api/members/m1/unban', apiMember()],
+        ['unsuspend', (s) => s.unsuspend('m1'), '/api/members/m1/unsuspend', apiMember()],
+        ['changeRole', (s) => s.changeRole('m1', 'Mercenary'), '/api/members/m1/role', apiMember()],
+        ['changeRank', (s) => s.changeRank('m1', 'r2'), '/api/members/m1/rank', apiMember()],
+        ['awardMedal', (s) => s.awardMedal('m1', 'md1'), '/api/members/m1/medals', apiMember()],
+        [
+            'removeMedal',
+            (s) => s.removeMedal('m1', 'md1'),
+            '/api/members/m1/medals/md1',
+            apiMember(),
+        ],
+        ['update', (s) => s.update('m1', { bio: 'Hello' }), '/api/members/m1', apiMember()],
+        [
+            'deriveFromDiscord',
+            (s) => s.deriveFromDiscord('m1'),
+            '/api/members/m1/derive-from-discord',
+            { member: apiMember(), rank: null, medals: [], summary: 'Nothing to derive.' },
+        ],
+    ];
+
+    for (const [name, call, url, body] of writes) {
+        it(`${name} marks them stale once it succeeds`, () => {
+            call(service).subscribe();
+            expect(markStale).not.toHaveBeenCalled();
+            httpMock.expectOne(url).flush(body);
+            expect(markStale).toHaveBeenCalledTimes(1);
+        });
+    }
+
+    it('leaves them alone when the write fails — nothing changed', () => {
+        service.ban('m1').subscribe({ error: () => undefined });
+        httpMock
+            .expectOne('/api/members/m1/ban')
+            .flush({ message: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+        expect(markStale).not.toHaveBeenCalled();
+    });
+
+    it('leaves them alone on a read', () => {
+        service.getById('m1').subscribe();
+        httpMock.expectOne('/api/members/m1').flush(apiMember());
+        service.getAll('unlisted').subscribe();
+        httpMock.expectOne('/api/members?listing=unlisted&limit=100').flush({
+            data: [],
+            meta: { page: 1, limit: 100, total: 0, totalPages: 0, hasNext: false, hasPrev: false },
+        });
+        expect(markStale).not.toHaveBeenCalled();
     });
 });

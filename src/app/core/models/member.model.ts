@@ -170,6 +170,17 @@ export function canOpenAdminActions(
     if (!hasAnyPermittedAction(m)) {
         return false;
     }
+    return canManageMembers(hasCapability);
+}
+
+/**
+ * The caller-level half of {@link canOpenAdminActions}: holds a capability that
+ * could open the admin-action modal on SOMEONE. Gates surfaces that exist only
+ * to reach that modal before any member is in hand — the roster's staff-only
+ * list of members the public site hides (T-0317). Never a substitute for the
+ * per-member check, which also needs the server's `permittedActions`.
+ */
+export function canManageMembers(hasCapability: (capability: string) => boolean): boolean {
     return hasCapability('edit_ranks_medals') || hasCapability('manage_roles');
 }
 
