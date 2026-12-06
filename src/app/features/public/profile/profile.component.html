@@ -6,6 +6,28 @@
     @if (loading) {
     <div class="profile-loading">Loading profile…</div>
     } @else if (member) {
+    <!-- T-0317. This member has no public profile, so anyone else who opens
+         this URL is told it doesn't exist. Said plainly rather than letting the
+         page pass for a public one: to the member on their own page, and to
+         staff who opened a hidden member or just took one off the roster. -->
+    @if (notPublic) {
+    <div class="notice profile-unlisted-notice" role="status">
+        <div class="n-content">
+            <div class="n-title">Not on the public roster</div>
+            @if (isOwnProfile) {
+            <div class="n-body">
+                Your profile isn't shown publicly. Only you can see this page — anyone else who
+                opens it is told the profile doesn't exist.
+            </div>
+            } @else {
+            <div class="n-body">
+                This member isn't on the public roster. Only staff can see this page — anyone else
+                who opens it is told the profile doesn't exist.
+            </div>
+            }
+        </div>
+    </div>
+    }
     <!-- Banner (data-driven; falls back to the default asset via --bg) -->
     <div
         class="profile-banner"

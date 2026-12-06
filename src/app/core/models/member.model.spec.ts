@@ -4,6 +4,8 @@ import {
     Member,
     MemberRole,
     assignableRolesFor,
+    canManageMembers,
+    canOpenAdminActions,
     deriveMemberStatus,
     standsLevelOrAbove,
     statusTooltip,
@@ -186,5 +188,41 @@ describe('assignableRolesFor (T-0283)', () => {
         expect(assignableRolesFor(null)).toEqual([]);
         expect(assignableRolesFor(undefined)).toEqual([]);
         expect(assignableRolesFor('Nonsense' as unknown as MemberRole)).toEqual([]);
+    });
+});
+
+describe('canManageMembers (T-0317)', () => {
+    const holding =
+        (...held: string[]) =>
+        (capability: string) =>
+            held.includes(capability);
+
+    it('is true on either capability the admin-action modal accepts', () => {
+        expect(canManageMembers(holding('edit_ranks_medals'))).toBeTrue();
+        expect(canManageMembers(holding('manage_roles'))).toBeTrue();
+    });
+
+    it('is false on anything else — reading the directory is not managing it', () => {
+        expect(canManageMembers(holding())).toBeFalse();
+        expect(canManageMembers(holding('view_members_directory', 'view_audit_log'))).toBeFalse();
+    });
+
+    it('is the caller half of canOpenAdminActions, which still needs the server to permit an action', () => {
+        const permitted = member({
+            permittedActions: {
+                changeRole: true,
+                changeRank: false,
+                awardMedal: false,
+                removeMedal: false,
+                suspend: false,
+                unsuspend: false,
+                ban: false,
+                unban: false,
+                deriveFromDiscord: false,
+            },
+        });
+        expect(canOpenAdminActions(permitted, holding('manage_roles'))).toBeTrue();
+        expect(canOpenAdminActions(permitted, holding())).toBeFalse();
+        expect(canOpenAdminActions(member(), holding('manage_roles'))).toBeFalse();
     });
 });

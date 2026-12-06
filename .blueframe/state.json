@@ -1,10 +1,10 @@
 {
   "version": 1,
   "project": "lords-regiment-dashboard",
-  "lastSyncedCommit": "26203aa5436e4f72c35231b0271253c9e8fa106d",
-  "lastSyncedAt": "2026-09-25T18:34:44Z",
-  "notesForNextSession": "T-0315 (\"Welcome new members\" switch, welcome channel optional) is implemented on claude/eloquent-meitner-hqqsm1 and NOT merged. It needs backend T-0305 live first or alongside: the API rejects unknown fields, so this web image against an older API fails every bot-settings save.\n\nThis sync found dev fully merged to main, so every review task was advanced to deployed, with the merge that landed it named in its history.\n\nTHE ONE THING WORTH KNOWING: origin/fix/link-preview-logo-card holds a finished, never-merged fix (the crest, not banner.png, as the default unfurl card), filed there as T-0311, an id main had already given to likes and views. It is re-recorded here as T-0316 (backend T-0306). Merge its code, but resolve .blueframe/state.json by hand.\n\nUnchanged: migrating off @angular-devkit/build-angular to @angular/build is the honest fix that deletes the qs/uuid overrides block, and TypeScript 7 waits for the next Angular major. Locally the Angular CLI needs Node >= 22.22.3 (the cloud container ships 22.22.2), and Karma's Chrome needs --no-sandbox when running as root.",
-  "nextIdCounter": 317,
+  "lastSyncedCommit": "26c1d0af8cd8773a18819b6b14907801572a35ed",
+  "lastSyncedAt": "2026-12-06T18:43:51Z",
+  "notesForNextSession": "T-0317 (with backend T-0310): staff list of hidden members on the roster, a self/staff fallback for profiles that are not public, and public members reads that skip the browser cache for 5 minutes after any MembersService write. PRs: frontend #92, backend #108, to be merged together and deployed in one run; the follow-up sync records the deploy.\n\nT-0315 reached production with the 2026-09-25 deploy (run 36198553880), so it is deployed here now too.\n\nTHE ONE THING WORTH KNOWING (unchanged): origin/fix/link-preview-logo-card (PR #78) holds a finished, never-merged fix (the crest, not banner.png, as the default unfurl card), filed there as T-0311, an id main had already given to likes and views. It is re-recorded here as T-0316 (backend T-0306). Merge its code, but resolve .blueframe/state.json by hand.\n\nUnchanged: migrating off @angular-devkit/build-angular to @angular/build is the honest fix that deletes the qs/uuid overrides block, and TypeScript 7 waits for the next Angular major. Locally the Angular CLI needs Node >= 22.22.3 (the cloud container ships 22.22.2), and Karma's Chrome needs --no-sandbox when running as root.",
+  "nextIdCounter": 318,
   "connections": [],
   "tasks": [
     {
@@ -21087,7 +21087,7 @@
       "id": "T-0315",
       "title": "A \"Welcome new members\" switch in Settings > Discord & Adjutant, with the welcome channel plainly optional",
       "summary": "Admins had no way to stop the adjutant greeting people who join the Discord server, and the welcome channel's empty choice read '— None —' although it meant 'send it as a DM'. A 'Welcome new members' switch now sits above the welcome channel and rides the shared bot-settings save (backend T-0305 persists it, default ON). While it is off, the channel and message controls give way to a one-line note that nobody is greeted and that returning members still get their roles back; switching off clears neither field. The switch never asks for a channel: the empty choice now reads '— Direct message —' and is labelled optional.",
-      "status": "review",
+      "status": "deployed",
       "type": "feature",
       "size": "S",
       "sizeWeight": 2,
@@ -21142,7 +21142,7 @@
       ],
       "lastTouchedCommit": "26203aa5436e4f72c35231b0271253c9e8fa106d",
       "createdAt": "2026-09-25T18:34:44Z",
-      "updatedAt": "2026-09-25T18:34:44Z",
+      "updatedAt": "2026-12-06T18:43:51Z",
       "history": [
         {
           "at": "2026-09-25T18:34:44Z",
@@ -21157,6 +21157,13 @@
           "to": "review",
           "by": "claude",
           "note": "implemented on claude/eloquent-meitner-hqqsm1; 846/846 specs, lint, build, and driven live against the API"
+        },
+        {
+          "at": "2026-12-06T18:43:51Z",
+          "from": "review",
+          "to": "deployed",
+          "by": "claude",
+          "note": "landed on main via ad3d5ac (PR #91); shipped by deploy run 36198553880 on 2026-09-25 (latest/latest); recorded by the T-0317 sync"
         }
       ]
     },
@@ -21224,6 +21231,102 @@
           "note": "recorded by sync from the unmerged origin/fix/link-preview-logo-card (793431c), where it was filed under the colliding id T-0311; the branch still needs merging, with .blueframe/state.json resolved by hand"
         }
       ]
+    },
+    {
+      "id": "T-0317",
+      "title": "Roster lists hidden members for staff; unlisted profiles fall back for self and staff; public reads skip the browser cache after a write",
+      "summary": "SPA half of backend T-0310 (Mercenary joins the public-listing exclusions). Hiding members from the public roster exposed three gaps. (1) Staff moderate from the public roster, so hidden members became unreachable: staff holding manage_roles or edit_ranks_medals get a 'Not on the public roster' list under the table, from GET /members?listing=unlisted, each row opening the admin-action modal; the signed-in enrichment asks for listing=listed only. (2) Public members reads are browser-cacheable for 5 minutes, so an action looked like it had not worked: every MembersService write calls PublicMembersService.markStale(), after which public reads send Cache-Control: no-cache for one cache lifetime; the roster re-reads its page and the staff list after an action, and steps back a page when the last row on the last page leaves. (3) Sign-in lands a mercenary on their own profile, now a 404: the page is rebuilt from the viewer's authenticated record under a not-public notice, for the member themselves and for staff opening a member by short id (audit log, applications links); everyone else still gets the 404. Those pages are noindex with no canonical, card or ProfilePage graph, enforced in applySeo; after an admin action the profile re-checks whether it is still public.",
+      "status": "review",
+      "type": "bug",
+      "size": "M",
+      "sizeWeight": 3,
+      "area": "public",
+      "feature": "roster",
+      "subfeature": "hidden-members",
+      "repo": "",
+      "paths": [
+        "src/app/features/public/roster/roster.component.ts",
+        "src/app/features/public/roster/roster.component.html",
+        "src/app/features/public/roster/roster.component.scss",
+        "src/app/features/public/profile/profile.component.ts",
+        "src/app/features/public/profile/profile.component.html",
+        "src/app/core/services/public-members.service.ts",
+        "src/app/core/services/members.service.ts",
+        "src/app/core/models/member.model.ts",
+        "src/app/core/models/public-member.model.ts"
+      ],
+      "dependsOn": [
+        "lords-dashboard-backend:T-0310"
+      ],
+      "blocks": [],
+      "questions": [],
+      "testPlan": [
+        {
+          "desc": "unit: roster -- staff list fetched only for manage_roles / edit_ranks_medals and never anonymously; rows link no profile; row menu per permittedActions; refetch after an action drops a newly hidden member and lists a restored one; step-back past the end",
+          "status": "passed"
+        },
+        {
+          "desc": "unit: profile -- own hidden page from the authenticated record under a notice; staff by short id; 404 for everyone else and by handle; 410 untouched; noindex with no canonical/card/ProfilePage even when the regiment name lands later; post-action re-check flips the notice and the tags",
+          "status": "passed"
+        },
+        {
+          "desc": "unit: PublicMembersService sends Cache-Control: no-cache for exactly one cache lifetime after markStale; every MembersService write marks stale on success only, never on a read or a failed write",
+          "status": "passed"
+        },
+        {
+          "desc": "format:check, lint (contrast guard included), production build, test:ci (911 specs, 57 new) green",
+          "status": "passed"
+        },
+        {
+          "desc": "POST-DEPLOY: signed in as staff, /roster shows 'Not on the public roster' with the hidden members, and an anonymous /roster lists none of them",
+          "status": "pending"
+        },
+        {
+          "desc": "POST-DEPLOY: ban a member from the roster, return to /roster within 5 minutes, and the row is gone without a hard reload",
+          "status": "pending"
+        }
+      ],
+      "regressionRisk": [
+        {
+          "desc": "Every MembersService write now calls PublicMembersService.markStale(), and for 5 minutes after one, every public members read carries Cache-Control: no-cache. PUBLIC_MEMBERS_MAX_AGE_MS mirrors the API's max-age=300 by hand: if the API header changes, the window is wrong.",
+          "status": "open",
+          "notedAt": "2026-12-06T18:43:51Z"
+        },
+        {
+          "desc": "The roster re-fetches its current page and the staff list after every admin action (it used to patch the row in place only, and still does that first). A slow API now dims the table briefly after each action.",
+          "status": "open",
+          "notedAt": "2026-12-06T18:43:51Z"
+        },
+        {
+          "desc": "The profile builds a PublicMember from the authenticated projection (unlistedBody) for the member themselves and for staff. It must never feed public metadata: applySeo returns noindex-only tags whenever notPublic is set, and a spec pins that against the regiment name landing late.",
+          "status": "open",
+          "notedAt": "2026-12-06T18:43:51Z"
+        }
+      ],
+      "skippedByClaude": [
+        "Did not page the staff hidden-members list: like the roster enrichment it asks for the first 100 (the API cap), so a regiment with more than 100 hidden members would see 100.",
+        "Did not remove the public gallery's submitter link for a hidden member (gallery-detail links /u/<id>, now a 404 for one); attribution is outside the roster/profile ask.",
+        "Did not resolve a hidden member by @handle for staff: the authenticated API reads members by id only, so the staff fallback covers id links (every staff screen links by id) and a handle URL stays a 404."
+      ],
+      "lastTouchedCommit": "26c1d0af8cd8773a18819b6b14907801572a35ed",
+      "createdAt": "2026-12-06T18:43:51Z",
+      "updatedAt": "2026-12-06T18:43:51Z",
+      "history": [
+        {
+          "at": "2026-12-06T18:43:51Z",
+          "from": null,
+          "to": "in_progress",
+          "by": "claude",
+          "note": "owner report: banned, suspended, mercenary and applicant members must be off the public roster with no public profile; SPA half of backend T-0310"
+        },
+        {
+          "at": "2026-12-06T18:43:51Z",
+          "from": "in_progress",
+          "to": "review",
+          "by": "claude",
+          "note": "implemented on fix/public-roster-visibility (26c1d0a), PR #92; 911/911 specs, lint, build; ships with backend T-0310 (PR #108) in one deploy run"
+        }
+      ]
     }
   ],
   "history": [
@@ -21281,6 +21384,16 @@
       "at": "2026-09-25T18:34:44Z",
       "by": "claude",
       "note": "T-0316 recorded from the unmerged origin/fix/link-preview-logo-card (filed there under a colliding id)"
+    },
+    {
+      "at": "2026-12-06T18:43:51Z",
+      "by": "claude",
+      "note": "T-0317 created and implemented: staff list of hidden members, unlisted profile fallback for self and staff, fresh public reads after admin actions; coupled with backend T-0310"
+    },
+    {
+      "at": "2026-12-06T18:43:51Z",
+      "by": "claude",
+      "note": "T-0315 advanced to deployed: landed on main via ad3d5ac (PR #91) and shipped by deploy run 36198553880"
     }
   ]
 }

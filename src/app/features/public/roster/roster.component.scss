@@ -198,6 +198,32 @@
     color: var(--t-400);
 }
 
+// ───────── Staff only: members the public roster leaves off (T-0317) ─────────
+.roster-unlisted {
+    margin-top: 24px;
+}
+
+// An <h2> for the outline; reboot's heading margin would push the header open.
+.roster-unlisted-title {
+    margin: 0;
+}
+
+.roster-unlisted-lede {
+    margin: 0;
+    padding: 12px 16px 4px;
+    font-size: 13px;
+    color: var(--t-400);
+}
+
+// The public nameplate's box without the anchor — none of these members has a
+// profile to link to — so both tables line their names up the same way.
+.roster-member-plate {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
 // ───────── Pagination ─────────
 .roster-page-summary {
     font-size: 13px;
@@ -299,7 +325,8 @@
         // The nameplate is an anchor now, so it must fill the header rather than
         // shrink to its text — otherwise only the name is tappable and the rest
         // of the header falls through to the row handler, which feels broken.
-        .roster-member-link {
+        .roster-member-link,
+        .roster-member-plate {
             flex: 1 1 auto;
             min-width: 0;
         }
@@ -334,6 +361,13 @@
         // Drop the row-actions menu on mobile (the whole card is tappable)
         td.col-actions {
             display: none;
+        }
+
+        // ...except in the staff list: its cards open nothing, because there is
+        // no public profile behind them, so the menu is the only way in.
+        td.col-actions.roster-unlisted-actions {
+            display: flex;
+            justify-content: flex-end;
         }
     }
 
