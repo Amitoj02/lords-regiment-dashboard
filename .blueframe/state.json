@@ -1,9 +1,9 @@
 {
   "version": 1,
   "project": "lords-regiment-dashboard",
-  "lastSyncedCommit": "20ff77cc247dbf6a9314d9b169b451acdaf51f79",
-  "lastSyncedAt": "2026-12-23T05:39:42Z",
-  "notesForNextSession": "T-0318 (with backend T-0311): the Game Server page, merged in both repos on 2026-12-23 for one deploy run the same day. The config editor the owner is building goes in the Configuration panel of features/admin/game-server, already gated on configure_game_server. T-0317 is taken by the unmerged fix/public-roster-visibility (PR #92), which is why this is not T-0317; whichever merges second keeps nextIdCounter at 319. PR #92 is still owed: its backend half (T-0310) goes live with this deploy, and until #92 follows, staff cannot list hidden members and a new mercenary's own sign-in ends on \"Member not found\".\n\nT-0315 (\"Welcome new members\" switch, welcome channel optional) is implemented on claude/eloquent-meitner-hqqsm1 and NOT merged. It needs backend T-0305 live first or alongside: the API rejects unknown fields, so this web image against an older API fails every bot-settings save.\n\nThis sync found dev fully merged to main, so every review task was advanced to deployed, with the merge that landed it named in its history.\n\nTHE ONE THING WORTH KNOWING: origin/fix/link-preview-logo-card holds a finished, never-merged fix (the crest, not banner.png, as the default unfurl card), filed there as T-0311, an id main had already given to likes and views. It is re-recorded here as T-0316 (backend T-0306). Merge its code, but resolve .blueframe/state.json by hand.\n\nUnchanged: migrating off @angular-devkit/build-angular to @angular/build is the honest fix that deletes the qs/uuid overrides block, and TypeScript 7 waits for the next Angular major. Locally the Angular CLI needs Node >= 22.22.3 (the cloud container ships 22.22.2), and Karma's Chrome needs --no-sandbox when running as root.",
+  "lastSyncedCommit": "49529d66c98d31480f173af00b58d8ae94cfa1d5",
+  "lastSyncedAt": "2026-12-23T05:59:15Z",
+  "notesForNextSession": "T-0317 (with backend T-0310): staff list of hidden members on the roster, a self/staff fallback for profiles that are not public, and public members reads that skip the browser cache for 5 minutes after any MembersService write. PR #92, merged on 2026-12-23 for a deploy the same day. DEPLOY BY COMMIT SHA, and only once the Release run is green: the 2026-12-06 deploy of the backend half pulled the old image and still reported success (backend notes, T-0310).\n\nT-0318 (with backend T-0311): the Game Server page, live since deploy run 51259490164 on 2026-12-23. The config editor the owner is building goes in the Configuration panel of features/admin/game-server, already gated on configure_game_server.\n\nOwed: the POST-DEPLOY checks on T-0317 and T-0318 need someone signed in to production.\n\nT-0315 reached production with the 2026-09-25 deploy (run 36198553880), so it is deployed here now too.\n\nTHE ONE THING WORTH KNOWING: origin/fix/link-preview-logo-card holds a finished, never-merged fix (the crest, not banner.png, as the default unfurl card), filed there as T-0311, an id main had already given to likes and views. It is re-recorded here as T-0316 (backend T-0306). Merge its code, but resolve .blueframe/state.json by hand.\n\nUnchanged: migrating off @angular-devkit/build-angular to @angular/build is the honest fix that deletes the qs/uuid overrides block, and TypeScript 7 waits for the next Angular major. Locally the Angular CLI needs Node >= 22.22.3 (the cloud container ships 22.22.2), and Karma's Chrome needs --no-sandbox when running as root.",
   "nextIdCounter": 319,
   "connections": [],
   "tasks": [
@@ -21236,7 +21236,7 @@
       "id": "T-0317",
       "title": "Roster lists hidden members for staff; unlisted profiles fall back for self and staff; public reads skip the browser cache after a write",
       "summary": "SPA half of backend T-0310 (Mercenary joins the public-listing exclusions). Hiding members from the public roster exposed three gaps. (1) Staff moderate from the public roster, so hidden members became unreachable: staff holding manage_roles or edit_ranks_medals get a 'Not on the public roster' list under the table, from GET /members?listing=unlisted, each row opening the admin-action modal; the signed-in enrichment asks for listing=listed only. (2) Public members reads are browser-cacheable for 5 minutes, so an action looked like it had not worked: every MembersService write calls PublicMembersService.markStale(), after which public reads send Cache-Control: no-cache for one cache lifetime; the roster re-reads its page and the staff list after an action, and steps back a page when the last row on the last page leaves. (3) Sign-in lands a mercenary on their own profile, now a 404: the page is rebuilt from the viewer's authenticated record under a not-public notice, for the member themselves and for staff opening a member by short id (audit log, applications links); everyone else still gets the 404. Those pages are noindex with no canonical, card or ProfilePage graph, enforced in applySeo; after an admin action the profile re-checks whether it is still public.",
-      "status": "review",
+      "status": "deployed",
       "type": "bug",
       "size": "M",
       "sizeWeight": 3,
@@ -21310,7 +21310,7 @@
       ],
       "lastTouchedCommit": "26c1d0af8cd8773a18819b6b14907801572a35ed",
       "createdAt": "2026-12-06T18:43:51Z",
-      "updatedAt": "2026-12-06T18:43:51Z",
+      "updatedAt": "2026-12-23T05:59:15Z",
       "history": [
         {
           "at": "2026-12-06T18:43:51Z",
@@ -21325,6 +21325,13 @@
           "to": "review",
           "by": "claude",
           "note": "implemented on fix/public-roster-visibility (26c1d0a), PR #92; 911/911 specs, lint, build; ships with backend T-0310 (PR #108) in one deploy run"
+        },
+        {
+          "at": "2026-12-23T05:59:15Z",
+          "from": "review",
+          "to": "deployed",
+          "by": "claude",
+          "note": "landed on main with PR #92; the owner asked for the merge and the production deploy together. Its backend half (T-0310) went live earlier the same day, not on 2026-12-06 as intended. The POST-DEPLOY checks are recorded by the next sync"
         }
       ]
     },
@@ -21488,6 +21495,11 @@
       "at": "2026-12-23T05:39:42Z",
       "by": "claude",
       "note": "T-0318 landed on main"
+    },
+    {
+      "at": "2026-12-23T05:59:15Z",
+      "by": "claude",
+      "note": "T-0317 landed on main (PR #92), reconciled with T-0318"
     }
   ]
 }
