@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -28,6 +28,23 @@ export interface PublicRosterQuery {
 export const PUBLIC_ROSTER_PAGE_SIZE = 25;
 
 /**
+ * How long the browser may answer a public members read from its own HTTP cache.
+ *
+ * ⚠️ Mirrors the API's `Cache-Control: public, max-age=300` on every
+ * `/api/public/members/*` read (backend `PublicMembersController`). If that
+ * header changes, change this with it.
+ */
+export const PUBLIC_MEMBERS_MAX_AGE_MS = 300_000;
+
+/**
+ * Sent while a write is fresh (see {@link PublicMembersService.markStale}). A
+ * request carrying `Cache-Control: no-cache` is not answered from the browser's
+ * cache — it goes to the server, and the answer replaces the cached copy, so a
+ * later plain reload of the same URL is fresh too.
+ */
+const SKIP_BROWSER_CACHE = new HttpHeaders({ 'Cache-Control': 'no-cache' });
+
+/**
  * The anonymous roster/profile API (T-0287).
  *
  * ── WHY THIS IS SEPARATE FROM `MembersService` ──────────────────────────────
@@ -49,6 +66,31 @@ export class PublicMembersService {
     private readonly http = inject(HttpClient);
     private readonly base = `${environment.apiBaseUrl}/public/members`;
 
+    /** Until when (epoch ms) reads must skip the browser cache. 0 = never. */
+    private freshUntil = 0;
+
+    /**
+     * Something this tab wrote may have changed what the public projection
+     * says — a ban, a suspension, a role, a rank, a medal, a member's own
+     * profile — so stop trusting the browser's cached copies of it.
+     *
+     * The API lets a browser keep every public members read for five minutes,
+     * which is right for a visitor and wrong for whoever just acted: they ban a
+     * member, go back to the roster, and the browser hands them the page it
+     * cached before the ban, banned member and all. So for one cache lifetime
+     * after a write, every read here asks the server instead. The server's own
+     * rule decides what comes back; nothing in this app re-derives it. After the
+     * window, any copy the browser still holds was cached after the write.
+     */
+    markStale(): void {
+        this.freshUntil = Date.now() + PUBLIC_MEMBERS_MAX_AGE_MS;
+    }
+
+    /** Request headers for a read: none normally, the cache bypass after a write. */
+    private cacheHeaders(): HttpHeaders | undefined {
+        return Date.now() < this.freshUntil ? SKIP_BROWSER_CACHE : undefined;
+    }
+
     /** One page of the public roster. */
     getRoster(query: PublicRosterQuery = {}): Observable<PublicRosterPage> {
         let params = new HttpParams()
@@ -57,7 +99,8 @@ export class PublicMembersService {
         if (query.search) params = params.set('search', query.search);
         if (query.rankId) params = params.set('rankId', query.rankId);
 
-        return this.http.get<PaginatedResponse<PublicMember>>(this.base, { params }).pipe(
+        const headers = this.cacheHeaders();
+        return this.http.get<PaginatedResponse<PublicMember>>(this.base, { params, headers }).pipe(
             map((res) => ({
                 members: res.data,
                 total: res.meta.total,
@@ -78,15 +121,19 @@ export class PublicMembersService {
      * to decide whether a segment is well-formed.
      */
     getProfile(handle: string): Observable<PublicMember> {
-        return this.http.get<PublicMember>(`${this.base}/${encodeURIComponent(handle)}`);
+        const headers = this.cacheHeaders();
+        return this.http.get<PublicMember>(`${this.base}/${encodeURIComponent(handle)}`, {
+            headers,
+        });
     }
 
     /** That member's approved gallery contributions. */
     getGallery(handle: string, limit = 12): Observable<GalleryItem[]> {
+        const headers = this.cacheHeaders();
         return this.http
             .get<PaginatedResponse<ApiGalleryItem>>(
                 `${this.base}/${encodeURIComponent(handle)}/gallery`,
-                { params: new HttpParams().set('limit', String(limit)) },
+                { params: new HttpParams().set('limit', String(limit)), headers },
             )
             .pipe(map((res) => res.data.map(mapGalleryItem)));
     }

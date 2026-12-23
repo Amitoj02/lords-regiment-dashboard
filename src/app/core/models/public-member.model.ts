@@ -12,6 +12,7 @@
  * compile. A distinct type makes "is this field public?" a question the
  * compiler answers.
  */
+import { MemberMedalAward } from './member.model';
 import { MemberSocialLink } from './social-link.model';
 
 export interface PublicMemberMedal {
@@ -44,7 +45,10 @@ export interface PublicMember {
      */
     socialLinks: MemberSocialLink[];
     inGameName: string;
-    /** Never `Applicant` — applicants have no public profile at all. */
+    /**
+     * Never `Applicant` or `Mercenary` off the wire — neither has a public
+     * profile at all (backend T-0310).
+     */
     role: string;
     rank: string | null;
     rankImageUrl: string | null;
@@ -71,4 +75,22 @@ export function publicDisplayName(member: PublicMember): string {
 /** The `@handle` label, or null. */
 export function publicHandle(member: PublicMember): string | null {
     return member.username ? `@${member.username}` : null;
+}
+
+/**
+ * The public shape of a member's awards, from the authenticated ones an admin
+ * action hands back. Carries the medal's CATALOGUE criteria (`description`) and
+ * never the per-award citation (`detail`), which is staff prose and has no field
+ * on the public shape — the same cut the backend's `PublicMemberMedalDto` makes.
+ */
+export function publicMedalsFrom(awards: MemberMedalAward[] | undefined): PublicMemberMedal[] {
+    return (awards ?? []).map((award) => ({
+        id: award.id,
+        medalId: award.medalId,
+        title: award.title,
+        glyph: award.glyph,
+        imageUrl: award.imageUrl ?? null,
+        description: award.description ?? null,
+        awardedAt: award.awardedAt,
+    }));
 }

@@ -11,7 +11,7 @@ import { PublicMembersService } from '../../../core/services/public-members.serv
 import { RegimentService } from '../../../core/services/regiment.service';
 import { SeoService, SeoTags } from '../../../core/services/seo.service';
 import { AuthService, CurrentUser } from '../../../core/services/auth.service';
-import { Member } from '../../../core/models/member.model';
+import { Member, MemberPermittedActions } from '../../../core/models/member.model';
 import { PublicMember, PublicMemberMedal } from '../../../core/models/public-member.model';
 import { MemberSocialLink } from '../../../core/models/social-link.model';
 import { RegimentEvent } from '../../../core/models/event.model';
@@ -147,6 +147,8 @@ interface SetupOptions {
     failWith?: HttpErrorResponse;
     /** Thrown by the AUTHENTICATED enrichment fetch (a 403 is the real case). */
     enrichmentFails?: boolean;
+    /** What the AUTHENTICATED fetch answers with, when not the default member. */
+    enriched?: Member;
     user?: CurrentUser | null;
     serviceRecord?: ServiceRecordEntry[];
     events?: RegimentEvent[];
@@ -174,7 +176,7 @@ function setup(options: SetupOptions = {}): Harness {
             .and.returnValue(
                 options.enrichmentFails
                     ? throwError(() => new HttpErrorResponse({ status: 403 }))
-                    : of(enrichedMember()),
+                    : of(options.enriched ?? enrichedMember()),
             ),
         getEvents: jasmine.createSpy('getEvents').and.returnValue(of(options.events ?? [])),
         getRsvps: jasmine.createSpy('getRsvps').and.returnValue(of(options.rsvps ?? [])),
@@ -712,5 +714,378 @@ describe('ProfileComponent Honours & Decorations (T-0286)', () => {
         const { tags } = setup({ member: publicMember({ medals: [award()] }) });
         const person = profileNode(tags().jsonLd)['mainEntity'] as { award: string[] };
         expect(person.award).toEqual(['Marksman']);
+    });
+});
+
+describe('ProfileComponent when the profile is not public (T-0317)', () => {
+    const notFound = () => new HttpErrorResponse({ status: 404 });
+    const mercenary = () =>
+        enrichedMember({
+            role: 'Mercenary',
+            rank: 'Mercenary',
+            bio: 'Sword for hire.',
+            medalAwards: [
+                {
+                    id: 'award-1',
+                    medalId: 'medal-1',
+                    title: 'Campaign Star',
+                    glyph: 'C',
+                    imageUrl: null,
+                    description: 'Served a full campaign.',
+                    detail: 'Staff-only citation text.',
+                    awardedAt: '2026-05-01T00:00:00.000Z',
+                },
+            ],
+        });
+
+    function notice(el: HTMLElement): string | null {
+        return el.querySelector('.profile-unlisted-notice')?.textContent ?? null;
+    }
+
+    function errorTitle(el: HTMLElement): string | null {
+        return el.querySelector('.profile-error-title')?.textContent?.trim() ?? null;
+    }
+
+    describe("a signed-in member's OWN page", () => {
+        it('is rebuilt from their own record, under a notice that it is not public', () => {
+            const { component, el, members, publicMembers } = setup({
+                failWith: notFound(),
+                user: currentUser({ role: 'Mercenary' }),
+                enriched: mercenary(),
+            });
+
+            expect(publicMembers.getProfile).toHaveBeenCalledWith('@panda');
+            // Read once — the page is built from it, and it is not asked for again.
+            expect(members.getById).toHaveBeenCalledOnceWith(SHORT_ID);
+            expect(errorTitle(el)).toBeNull();
+            expect(el.querySelector('.dossier-name')!.textContent!.trim()).toBe('Jameson Nolt');
+            expect(component.isOwnProfile).toBeTrue();
+            expect(component.notPublic).toBeTrue();
+            expect(notice(el)).toContain('Not on the public roster');
+            expect(notice(el)).toContain("Your profile isn't shown publicly");
+        });
+
+        it('carries the public fields across, and never the staff-only citation', () => {
+            const { component } = setup({
+                failWith: notFound(),
+                user: currentUser({ role: 'Mercenary' }),
+                enriched: mercenary(),
+            });
+            expect(component.member).toEqual(
+                jasmine.objectContaining({
+                    id: SHORT_ID,
+                    username: 'panda',
+                    role: 'Mercenary',
+                    bio: 'Sword for hire.',
+                    canonicalPath: '/u/@panda',
+                }),
+            );
+            expect(component.member!.medals).toEqual([
+                {
+                    id: 'award-1',
+                    medalId: 'medal-1',
+                    title: 'Campaign Star',
+                    glyph: 'C',
+                    imageUrl: null,
+                    description: 'Served a full campaign.',
+                    awardedAt: '2026-05-01T00:00:00.000Z',
+                },
+            ]);
+        });
+
+        it('asks not to be indexed, and leaves the URL as typed', () => {
+            const { tags, router } = setup({
+                handle: SHORT_ID,
+                url: `/u/${SHORT_ID}`,
+                failWith: notFound(),
+                user: currentUser({ role: 'Mercenary' }),
+                enriched: mercenary(),
+            });
+            expect(tags().noIndex).toBeTrue();
+            expect(router.navigate).not.toHaveBeenCalled();
+        });
+
+        it('publishes none of the public metadata — no canonical, no card, no ProfilePage', () => {
+            // The regiment name lands on its own schedule and re-applies the
+            // tags when it does. In this harness it lands AFTER the fallback,
+            // which is exactly the order that used to put the indexable public
+            // tags back over the noindex ones.
+            const { seo } = setup({
+                failWith: notFound(),
+                user: currentUser({ role: 'Mercenary' }),
+                enriched: mercenary(),
+            });
+            const applied = seo.apply.calls.allArgs().map(([t]) => t as SeoTags);
+            const first = applied.findIndex((t) => t.title === 'Jameson Nolt (@panda)');
+            expect(first).toBeGreaterThanOrEqual(0);
+            for (const t of applied.slice(first)) {
+                expect(t.noIndex).toBeTrue();
+                expect(t.canonicalPath).toBeUndefined();
+                expect(t.jsonLd).toBeUndefined();
+                expect(t.imageUrl).toBeUndefined();
+            }
+        });
+
+        it('skips the gallery, whose public endpoint has nothing for them', () => {
+            const { publicMembers } = setup({
+                failWith: notFound(),
+                user: currentUser({ role: 'Mercenary' }),
+                enriched: mercenary(),
+            });
+            expect(publicMembers.getGallery).not.toHaveBeenCalled();
+        });
+
+        it('still loads their activity and service record', () => {
+            const { members } = setup({
+                failWith: notFound(),
+                user: currentUser({ role: 'Mercenary' }),
+                enriched: mercenary(),
+            });
+            expect(members.getEvents).toHaveBeenCalledWith(SHORT_ID);
+            expect(members.getRsvps).toHaveBeenCalledWith(SHORT_ID);
+            expect(members.getServiceRecord).toHaveBeenCalledWith(SHORT_ID);
+        });
+
+        it('works from /me, which is where sign-in sends them', () => {
+            const { component } = setup({
+                handle: null,
+                url: '/me',
+                failWith: notFound(),
+                user: currentUser({ role: 'Mercenary' }),
+                enriched: mercenary(),
+            });
+            expect(component.notPublic).toBeTrue();
+            expect(component.isOwnProfile).toBeTrue();
+        });
+
+        it('matches their handle case-insensitively, like the API does', () => {
+            const { component } = setup({
+                handle: '@PANDA',
+                failWith: notFound(),
+                user: currentUser({ role: 'Mercenary' }),
+                enriched: mercenary(),
+            });
+            expect(component.notPublic).toBeTrue();
+        });
+
+        it('matches their short id exactly — short ids are case-sensitive', () => {
+            const { members, el } = setup({
+                handle: SHORT_ID.toUpperCase(),
+                failWith: notFound(),
+                user: currentUser({ role: 'Mercenary' }),
+            });
+            expect(members.getById).not.toHaveBeenCalled();
+            expect(errorTitle(el)).toBe('Member not found');
+        });
+
+        it('falls back to the plain not-found when their own record cannot be read either', () => {
+            const { component, el } = setup({
+                failWith: notFound(),
+                user: currentUser({ role: 'Mercenary' }),
+                enrichmentFails: true,
+            });
+            expect(component.member).toBeNull();
+            expect(errorTitle(el)).toBe('Member not found');
+            expect(notice(el)).toBeNull();
+        });
+
+        it('does not answer a failed request from their own record — only a 404', () => {
+            const { members, el } = setup({
+                failWith: new HttpErrorResponse({ status: 500 }),
+                user: currentUser(),
+            });
+            expect(members.getById).not.toHaveBeenCalled();
+            expect(errorTitle(el)).toBe('Profile unavailable');
+        });
+    });
+
+    describe("anybody else's", () => {
+        it('stays a 404 by handle for anybody else — staff included, who need the id', () => {
+            const { members, el, component } = setup({
+                failWith: notFound(),
+                user: currentUser({
+                    id: 'someone-else',
+                    username: 'other',
+                    role: 'Owner',
+                    capabilities: ['manage_roles', 'edit_ranks_medals', 'view_audit_log'],
+                }),
+            });
+            expect(members.getById).not.toHaveBeenCalled();
+            expect(errorTitle(el)).toBe('Member not found');
+            expect(component.notPublic).toBeFalse();
+        });
+
+        it('stays a 404 by id for a signed-in member who is not staff', () => {
+            const { members, el } = setup({
+                handle: SHORT_ID,
+                url: `/u/${SHORT_ID}`,
+                failWith: notFound(),
+                user: currentUser({
+                    id: 'someone-else',
+                    username: 'other',
+                    capabilities: ['view_members_directory'],
+                }),
+            });
+            expect(members.getById).not.toHaveBeenCalled();
+            expect(errorTitle(el)).toBe('Member not found');
+        });
+
+        it('never resolves an identity-only session (an applicant) to a member', () => {
+            // Its id is not a member id at all, so even an exact match proves nothing.
+            const { members, el } = setup({
+                handle: SHORT_ID,
+                failWith: notFound(),
+                user: currentUser({ isMember: false, username: null, role: 'Applicant' }),
+            });
+            expect(members.getById).not.toHaveBeenCalled();
+            expect(errorTitle(el)).toBe('Member not found');
+        });
+
+        it('is never even attempted for an anonymous visitor', () => {
+            const { members, el } = setup({ failWith: notFound() });
+            expect(members.getById).not.toHaveBeenCalled();
+            expect(errorTitle(el)).toBe('Member not found');
+        });
+    });
+
+    describe('staff following an id link to a hidden member', () => {
+        // Every staff screen — the audit log, the applications queue — links a
+        // member by short id, and must not dead-end on "Member not found".
+        const staff = (capabilities = ['manage_roles', 'edit_ranks_medals']) =>
+            currentUser({ id: 'staff-1', username: 'staff', role: 'Owner', capabilities });
+
+        const allPermitted = (): MemberPermittedActions => ({
+            changeRole: true,
+            changeRank: true,
+            awardMedal: true,
+            removeMedal: true,
+            suspend: true,
+            unsuspend: true,
+            ban: true,
+            unban: true,
+            deriveFromDiscord: true,
+        });
+
+        function openHidden(user: CurrentUser, enriched = mercenary()) {
+            return setup({
+                handle: SHORT_ID,
+                url: `/u/${SHORT_ID}`,
+                failWith: notFound(),
+                user,
+                enriched,
+            });
+        }
+
+        it('get the page from the authenticated record, marked as not public', () => {
+            const { component, el, members } = openHidden(staff());
+            expect(members.getById).toHaveBeenCalledOnceWith(SHORT_ID);
+            expect(errorTitle(el)).toBeNull();
+            expect(component.isOwnProfile).toBeFalse();
+            expect(component.notPublic).toBeTrue();
+            expect(notice(el)).toContain('Only staff can see this page');
+        });
+
+        it('show no handle — the authenticated record does not carry one', () => {
+            const { component } = openHidden(staff());
+            expect(component.member?.username).toBeNull();
+            expect(component.member?.canonicalPath).toBe(`/u/${SHORT_ID}`);
+        });
+
+        it('can act on the member from here, as the server permits', () => {
+            const permitted = { ...mercenary(), permittedActions: allPermitted() };
+            const { component } = openHidden(staff(), permitted);
+            expect(component.canAdminAct).toBeTrue();
+        });
+
+        it('read the service record only with view_audit_log, as the server requires', () => {
+            const without = openHidden(staff());
+            expect(without.component.canViewPrivate).toBeFalse();
+            expect(without.members.getServiceRecord).not.toHaveBeenCalled();
+
+            const withIt = openHidden(staff(['manage_roles', 'view_audit_log']));
+            expect(withIt.component.canViewPrivate).toBeTrue();
+            expect(withIt.members.getServiceRecord).toHaveBeenCalledWith(SHORT_ID);
+        });
+
+        it('is noindex, like every page that resolves to nobody for the public', () => {
+            const { tags } = openHidden(staff());
+            expect(tags().noIndex).toBeTrue();
+            expect(tags().canonicalPath).toBeUndefined();
+        });
+
+        it('falls back to the plain not-found for an id that matches nobody at all', () => {
+            const { el, component } = setup({
+                handle: SHORT_ID,
+                url: `/u/${SHORT_ID}`,
+                failWith: notFound(),
+                user: staff(),
+                enrichmentFails: true,
+            });
+            expect(component.member).toBeNull();
+            expect(errorTitle(el)).toBe('Member not found');
+        });
+
+        it('never reaches past a 410 — a deleted account stays gone', () => {
+            const { el, members } = setup({
+                handle: SHORT_ID,
+                url: `/u/${SHORT_ID}`,
+                failWith: new HttpErrorResponse({ status: 410 }),
+                user: staff(),
+            });
+            expect(members.getById).not.toHaveBeenCalled();
+            expect(errorTitle(el)).toBe('No longer with the regiment');
+        });
+    });
+
+    describe('after an admin action on the page', () => {
+        const staff = () =>
+            currentUser({
+                id: 'staff-1',
+                username: 'staff',
+                role: 'Owner',
+                capabilities: ['manage_roles', 'edit_ranks_medals'],
+            });
+
+        it('asks the server again, and says so when the member left the public roster', () => {
+            const { component, fixture, el, publicMembers, tags } = setup({ user: staff() });
+            expect(notice(el)).toBeNull();
+            publicMembers.getProfile.calls.reset();
+            publicMembers.getProfile.and.returnValue(throwError(notFound));
+
+            component.onMemberUpdated(enrichedMember({ bannedAt: '2026-12-01T00:00:00.000Z' }));
+            fixture.detectChanges();
+
+            expect(publicMembers.getProfile).toHaveBeenCalledOnceWith('@panda');
+            expect(component.notPublic).toBeTrue();
+            expect(notice(el)).toContain("This member isn't on the public roster");
+            expect(tags().noIndex).toBeTrue();
+            expect(tags().canonicalPath).toBeUndefined();
+            // The page itself stays: staff are mid-way through managing them.
+            expect(el.querySelector('.dossier-name')).not.toBeNull();
+        });
+
+        it('clears the notice when a later action lists them again', () => {
+            const { component, fixture, el, publicMembers, tags } = setup({ user: staff() });
+            publicMembers.getProfile.and.returnValue(throwError(notFound));
+            component.onMemberUpdated(enrichedMember({ bannedAt: '2026-12-01T00:00:00.000Z' }));
+            publicMembers.getProfile.and.returnValue(of(publicMember()));
+
+            component.onMemberUpdated(enrichedMember({ bannedAt: null }));
+            fixture.detectChanges();
+
+            expect(component.notPublic).toBeFalse();
+            expect(notice(el)).toBeNull();
+            expect(tags().noIndex).toBeUndefined();
+            expect(tags().canonicalPath).toBe('/u/@panda');
+        });
+
+        it('reads nothing into a re-check that merely failed', () => {
+            const { component, publicMembers } = setup({ user: staff() });
+            publicMembers.getProfile.and.returnValue(
+                throwError(() => new HttpErrorResponse({ status: 0 })),
+            );
+            component.onMemberUpdated(enrichedMember({ rank: 'Lieutenant' }));
+            expect(component.notPublic).toBeFalse();
+        });
     });
 });

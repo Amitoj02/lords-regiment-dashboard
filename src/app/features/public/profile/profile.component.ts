@@ -6,8 +6,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { RegimentEvent } from '../../../core/models/event.model';
 import { GalleryItem } from '../../../core/models/gallery.model';
-import { Member, canOpenAdminActions } from '../../../core/models/member.model';
-import { PublicMember, publicHandle } from '../../../core/models/public-member.model';
+import { Member, canManageMembers, canOpenAdminActions } from '../../../core/models/member.model';
+import {
+    PublicMember,
+    publicHandle,
+    publicMedalsFrom,
+} from '../../../core/models/public-member.model';
 import { MemberSocialLink } from '../../../core/models/social-link.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { MembersService, ServiceRecordEntry } from '../../../core/services/members.service';
@@ -88,6 +92,43 @@ function cutForSnippet(value: string, limit: number): string {
         .trimEnd()}…`;
 }
 
+/** Member short ids: 12 base62 characters (backend `SHORT_ID_REGEX`). */
+const SHORT_ID = /^[0-9A-Za-z]{12}$/;
+
+/**
+ * The page body for a profile that is not public (T-0317), shown to a viewer
+ * entitled to the member's authenticated record: the member themselves, or
+ * staff. The public endpoint 404s for both exactly as it does for a stranger, so
+ * the body is built from the authenticated projection instead.
+ *
+ * ⚠️ ONLY for those viewers, and never fed to anything public: the page that
+ * renders it is `noindex` with no canonical, card or ProfilePage graph (see
+ * `applySeo`). The private fields — Discord, status, last seen — still come off
+ * `enriched`, exactly as on a public page; nothing here copies them across.
+ *
+ * `username` is the viewer's own handle on their own page, and null otherwise:
+ * the authenticated projection does not carry a member's handle.
+ */
+function unlistedBody(member: Member, username: string | null): PublicMember {
+    return {
+        id: member.id,
+        username,
+        bio: member.bio ?? null,
+        socialLinks: member.socialLinks ?? [],
+        inGameName: member.inGameName,
+        role: member.role,
+        rank: member.rank || null,
+        rankImageUrl: member.rankImageUrl ?? null,
+        rankPrecedence: null,
+        avatarUrl: member.avatarUrl ?? null,
+        bannerUrl: member.bannerUrl ?? null,
+        joinedAt: member.joinedAt ?? null,
+        eventsAttended: member.eventsAttended ?? 0,
+        medals: publicMedalsFrom(member.medalAwards),
+        canonicalPath: username ? `/u/@${username}` : `/u/${member.id}`,
+    };
+}
+
 /**
  * The PUBLIC member profile (T-0287), at `/u/:handle` and at `/me`.
  *
@@ -103,6 +144,17 @@ function cutForSnippet(value: string, limit: number): string {
  * page an anonymous reader can open is a real bug — it drops whatever session
  * state exists and, until the interceptor was scoped to `/app`, ejected the
  * reader to a sign-in form they never asked for.
+ *
+ * ── A PROFILE THAT IS NOT PUBLIC (T-0317) ───────────────────────────────────
+ * Applicants, pending members, mercenaries, and banned or suspended members
+ * have no public profile: the API answers 404, the same as for a stranger. Two
+ * viewers still need the page, so for them a 404 is answered from the member's
+ * authenticated record instead, under a notice that it is not public:
+ *  - the member THEMSELVES — a mercenary signing in is sent to their own page;
+ *  - STAFF, by short id — every staff screen (audit log, applications) links a
+ *    member that way, and those links must not dead-end on "Member not found".
+ * And when staff take a member off the public roster from this page, the same
+ * notice tells them visitors will now be told it doesn't exist.
  */
 @Component({
     selector: 'hf-profile',
@@ -131,6 +183,14 @@ export class ProfileComponent implements OnInit {
     isOwnProfile = false;
     /** The Service Record gate — self, or the capability the API itself checks. */
     canViewPrivate = false;
+
+    /**
+     * The member on screen has no public profile (T-0317): visitors to this URL
+     * are told it doesn't exist. True for a mercenary viewing their own page,
+     * and after staff take someone off the public roster from here. Drives the
+     * notice at the top of the page — nothing else is gated on it.
+     */
+    notPublic = false;
 
     loading = true;
     /** Non-null when there is no member to show; drives the whole error panel. */
@@ -215,6 +275,7 @@ export class ProfileComponent implements OnInit {
         this.viewerOpen = false;
         this.isOwnProfile = false;
         this.canViewPrivate = false;
+        this.notPublic = false;
         this.errorKind = null;
         this.loading = true;
 
@@ -241,8 +302,86 @@ export class ProfileComponent implements OnInit {
                     if (token !== this.loadToken) {
                         return;
                     }
+                    const kind = this.errorKindFor(err);
+                    // Not public — but the viewer may be entitled to it anyway:
+                    // it is their own page, or they are staff. Anyone else's
+                    // 404 stays a 404.
+                    const memberId = kind === 'not-found' ? this.unlistedMemberIdFor(handle) : null;
+                    if (memberId) {
+                        this.loadUnlistedProfile(memberId, token);
+                        return;
+                    }
                     this.loading = false;
-                    this.fail(this.errorKindFor(err));
+                    this.fail(kind);
+                },
+            });
+    }
+
+    /**
+     * Which member's authenticated record may stand in for a public profile
+     * that answered 404 (T-0317), or null for the plain not-found:
+     *  - the viewer's own, addressed by handle or id;
+     *  - for staff — the capabilities that open the admin-action modal, as on
+     *    the roster's hidden list — any member addressed by short id. A
+     *    `@handle` cannot be resolved here, because the authenticated API reads
+     *    members by id alone; no staff screen links by handle.
+     */
+    private unlistedMemberIdFor(handle: string): string | null {
+        const user = this.auth.currentUser();
+        if (!user?.isMember) {
+            return null;
+        }
+        if (this.addressesSelf(handle)) {
+            return user.id;
+        }
+        const decoded = decodeURIComponent(handle);
+        const isStaff = canManageMembers((capability) => this.auth.hasCapability(capability));
+        return isStaff && SHORT_ID.test(decoded) ? decoded : null;
+    }
+
+    /**
+     * A page the public endpoint has none for, for a viewer entitled to it
+     * (see {@link unlistedMemberIdFor}). Built from the authenticated record; a
+     * failure there falls back to the ordinary not-found, since there is
+     * nothing to show.
+     *
+     * No canonical rewrite and no public metadata: the URL resolves to nothing
+     * for anyone else, so it is marked noindex and left as the reader typed it.
+     */
+    private loadUnlistedProfile(memberId: string, token: number): void {
+        const user = this.auth.currentUser();
+        if (!user) {
+            this.loading = false;
+            this.fail('not-found');
+            return;
+        }
+        this.members
+            .getById(memberId)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (record) => {
+                    if (token !== this.loadToken) {
+                        return;
+                    }
+                    const own = record.id === user.id;
+                    this.loading = false;
+                    this.notPublic = true;
+                    this.member = unlistedBody(record, own ? user.username : null);
+                    this.enriched = record;
+                    this.isOwnProfile = own;
+                    // The server's rule for the service record, as on a public page.
+                    this.canViewPrivate = own || this.auth.hasCapability('view_audit_log');
+                    this.applySeo(this.member);
+                    // No gallery fetch: that endpoint is public, so it answers
+                    // 404 for a member with no public profile.
+                    this.loadSignedInExtras(this.member, token, record);
+                },
+                error: () => {
+                    if (token !== this.loadToken) {
+                        return;
+                    }
+                    this.loading = false;
+                    this.fail('not-found');
                 },
             });
     }
@@ -298,19 +437,25 @@ export class ProfileComponent implements OnInit {
      * caller without `view_members_directory` (an applicant, or a regiment that
      * narrowed the matrix) gets a 403 here, and the correct answer to that is the
      * public page they would have seen anyway — not an error.
+     *
+     * `known` is the authenticated projection when it is already in hand — the
+     * own-profile fallback fetched it to build the page (T-0317) — so it is not
+     * asked for a second time.
      */
-    private loadSignedInExtras(member: PublicMember, token: number): void {
-        this.members
-            .getById(member.id)
-            .pipe(
-                catchError(() => of(null)),
-                takeUntilDestroyed(this.destroyRef),
-            )
-            .subscribe((enriched) => {
-                if (token === this.loadToken) {
-                    this.enriched = enriched;
-                }
-            });
+    private loadSignedInExtras(member: PublicMember, token: number, known?: Member): void {
+        if (!known) {
+            this.members
+                .getById(member.id)
+                .pipe(
+                    catchError(() => of(null)),
+                    takeUntilDestroyed(this.destroyRef),
+                )
+                .subscribe((enriched) => {
+                    if (token === this.loadToken) {
+                        this.enriched = enriched;
+                    }
+                });
+        }
 
         this.members
             .getEvents(member.id)
@@ -378,6 +523,25 @@ export class ProfileComponent implements OnInit {
         return member.username ? `@${member.username}` : member.id;
     }
 
+    /**
+     * True when `handle` names the signed-in MEMBER, in either form. An
+     * identity-only session (an applicant) has no member row, so it never
+     * addresses itself here — its id is not a member id at all.
+     */
+    private addressesSelf(handle: string): boolean {
+        const user = this.auth.currentUser();
+        if (!user?.isMember) {
+            return false;
+        }
+        const decoded = decodeURIComponent(handle);
+        if (decoded.startsWith('@')) {
+            return (
+                !!user.username && decoded.slice(1).toLowerCase() === user.username.toLowerCase()
+            );
+        }
+        return decoded === user.id;
+    }
+
     /** True when `handle` names the member already on screen, in either form. */
     private addressesLoadedMember(handle: string): boolean {
         const member = this.member;
@@ -433,6 +597,19 @@ export class ProfileComponent implements OnInit {
      * all built the same way on both sides.
      */
     private applySeo(member: PublicMember): void {
+        // A profile with no public page gets none of the public metadata — no
+        // canonical, no card, no ProfilePage graph — and asks not to be indexed
+        // (T-0317). Checked HERE rather than at each caller, because the
+        // regiment-name refresh re-applies the tags whenever it lands, and it
+        // can land after the page was found not to be public.
+        if (this.notPublic) {
+            this.seo.apply({
+                title: this.displayName(member),
+                description: 'This profile is not on the public roster.',
+                noIndex: true,
+            });
+            return;
+        }
         const canonicalUrl = this.absolute(member.canonicalPath);
         const image = this.absolute(member.avatarUrl);
         const handleLabel = publicHandle(member);
@@ -761,6 +938,10 @@ export class ProfileComponent implements OnInit {
      * projection, so the public body is refreshed from it field by field —
      * a rank change or a new medal must show in the header and the honours
      * panel immediately, and those read from `member`, not `enriched`.
+     *
+     * Then the public profile is asked for again (T-0317): the action may have
+     * taken this member off the public roster — a ban, a suspension, a move to
+     * Mercenary — or put them back on it, and only the server knows which.
      */
     onMemberUpdated(updated: Member): void {
         this.enriched = updated;
@@ -772,18 +953,49 @@ export class ProfileComponent implements OnInit {
             role: updated.role,
             rank: updated.rank || null,
             rankImageUrl: updated.rankImageUrl ?? null,
-            medals: (updated.medalAwards ?? []).map((award) => ({
-                id: award.id,
-                medalId: award.medalId,
-                title: award.title,
-                glyph: award.glyph,
-                imageUrl: award.imageUrl ?? null,
-                // The catalogue criteria, never `detail` — the per-award citation
-                // is staff prose and is not public (backend PublicMemberMedalDto).
-                description: award.description ?? null,
-                awardedAt: award.awardedAt,
-            })),
+            medals: publicMedalsFrom(updated.medalAwards),
         };
+        this.recheckPublicListing(this.member);
+    }
+
+    /**
+     * Whether visitors can still see this page, from the server's answer.
+     *
+     * The read cannot come from the browser's cache — the write that triggered
+     * it marked the public reads stale — and its answer REPLACES the cached
+     * copy. That second part is the point: without it, a reload in the next five
+     * minutes would serve the page as it was before the ban.
+     */
+    private recheckPublicListing(member: PublicMember): void {
+        const token = this.loadToken;
+        this.publicMembers
+            .getProfile(this.handleFor(member))
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: () => {
+                    if (token === this.loadToken) {
+                        this.setNotPublic(false);
+                    }
+                },
+                error: (err: unknown) => {
+                    // Only a definite 404 changes the notice; a dropped request
+                    // says nothing about the member.
+                    if (token === this.loadToken && this.errorKindFor(err) === 'not-found') {
+                        this.setNotPublic(true);
+                    }
+                },
+            });
+    }
+
+    /** Flip the not-public state, and the page's metadata with it. */
+    private setNotPublic(notPublic: boolean): void {
+        if (this.notPublic === notPublic) {
+            return;
+        }
+        this.notPublic = notPublic;
+        if (this.member) {
+            this.applySeo(this.member);
+        }
     }
 
     getRoleClass(role: string): string {

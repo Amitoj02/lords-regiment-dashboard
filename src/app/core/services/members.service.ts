@@ -1,11 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { MonoTypeOperatorFunction, Observable, map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiEvent, ApiMember, PaginatedResponse, mapEvent, mapMember } from '../models/api.model';
 import { Member, MemberRole } from '../models/member.model';
 import { SocialPlatform } from '../models/social-link.model';
 import { RegimentEvent } from '../models/event.model';
+import { PublicMembersService } from './public-members.service';
 
 /** One linked account on the way OUT — a handle, never a URL (T-0289). */
 export interface MemberSocialLinkEdit {
@@ -40,6 +41,9 @@ export interface UsernameAvailability {
     /** For `cooldown_actor`: ISO timestamp of when the caller may next rename. */
     retryAfter?: string;
 }
+
+/** One side of the public roster's line (GET /members?listing=, backend T-0310). */
+export type MemberListing = 'listed' | 'unlisted';
 
 /** A member's service-record timeline entry (GET /members/:id/service-record). */
 export interface ServiceRecordEntry {
@@ -77,13 +81,35 @@ interface ApiDeriveResult {
 @Injectable({ providedIn: 'root' })
 export class MembersService {
     private readonly http = inject(HttpClient);
+    private readonly publicMembers = inject(PublicMembersService);
     private readonly base = `${environment.apiBaseUrl}/members`;
 
-    /** The roster (first page — the backend caps `limit` at 100). */
-    getAll(): Observable<Member[]> {
+    /**
+     * The roster (first page — the backend caps `limit` at 100).
+     *
+     * `listing` narrows it to one side of the PUBLIC roster's line, decided by
+     * the server's own rule (backend T-0310), so nothing in this app re-derives
+     * who is hidden:
+     *  - `listed` — exactly the members the public roster shows;
+     *  - `unlisted` — the ones it leaves off: applicants, pending, mercenaries,
+     *    banned and currently suspended members.
+     * Omitted, it is everyone.
+     */
+    getAll(listing?: MemberListing): Observable<Member[]> {
+        const query = listing ? `?listing=${listing}&limit=100` : '?limit=100';
         return this.http
-            .get<PaginatedResponse<ApiMember>>(`${this.base}?limit=100`)
+            .get<PaginatedResponse<ApiMember>>(`${this.base}${query}`)
             .pipe(map((res) => res.data.map(mapMember)));
+    }
+
+    /**
+     * Every write below can change what the PUBLIC projection says about a
+     * member — whether they are listed at all, their rank, medals, name, bio —
+     * so a successful one tells the public reads to stop trusting the browser's
+     * cached copies for a while (see {@link PublicMembersService.markStale}).
+     */
+    private wrote<T>(): MonoTypeOperatorFunction<T> {
+        return tap(() => this.publicMembers.markStale());
     }
 
     getById(id: string): Observable<Member> {
@@ -107,7 +133,9 @@ export class MembersService {
         // an absent key leaves the server's copy alone.
         if (changes.bio !== undefined) body['bio'] = changes.bio;
         if (changes.socialLinks !== undefined) body['socialLinks'] = changes.socialLinks;
-        return this.http.patch<ApiMember>(`${this.base}/${id}`, body).pipe(map(mapMember));
+        return this.http
+            .patch<ApiMember>(`${this.base}/${id}`, body)
+            .pipe(map(mapMember), this.wrote());
     }
 
     /**
@@ -139,44 +167,50 @@ export class MembersService {
     changeRank(id: string, rankId: string, note?: string): Observable<Member> {
         return this.http
             .post<ApiMember>(`${this.base}/${id}/rank`, { rankId, note })
-            .pipe(map(mapMember));
+            .pipe(map(mapMember), this.wrote());
     }
 
     changeRole(id: string, role: MemberRole, note?: string): Observable<Member> {
         return this.http
             .post<ApiMember>(`${this.base}/${id}/role`, { role, note })
-            .pipe(map(mapMember));
+            .pipe(map(mapMember), this.wrote());
     }
 
     awardMedal(id: string, medalId: string, detail?: string): Observable<Member> {
         return this.http
             .post<ApiMember>(`${this.base}/${id}/medals`, { medalId, detail })
-            .pipe(map(mapMember));
+            .pipe(map(mapMember), this.wrote());
     }
 
     removeMedal(id: string, medalId: string): Observable<Member> {
         return this.http
             .delete<ApiMember>(`${this.base}/${id}/medals/${medalId}`)
-            .pipe(map(mapMember));
+            .pipe(map(mapMember), this.wrote());
     }
 
     suspend(id: string, until: string, reason?: string): Observable<Member> {
         return this.http
             .post<ApiMember>(`${this.base}/${id}/suspend`, { until, reason })
-            .pipe(map(mapMember));
+            .pipe(map(mapMember), this.wrote());
     }
 
     ban(id: string, reason?: string): Observable<Member> {
-        return this.http.post<ApiMember>(`${this.base}/${id}/ban`, { reason }).pipe(map(mapMember));
+        return this.http
+            .post<ApiMember>(`${this.base}/${id}/ban`, { reason })
+            .pipe(map(mapMember), this.wrote());
     }
 
     unban(id: string): Observable<Member> {
-        return this.http.post<ApiMember>(`${this.base}/${id}/unban`, {}).pipe(map(mapMember));
+        return this.http
+            .post<ApiMember>(`${this.base}/${id}/unban`, {})
+            .pipe(map(mapMember), this.wrote());
     }
 
     /** Lift an active suspension (POST /members/:id/unsuspend). Mirrors {@link unban}. */
     unsuspend(id: string): Observable<Member> {
-        return this.http.post<ApiMember>(`${this.base}/${id}/unsuspend`, {}).pipe(map(mapMember));
+        return this.http
+            .post<ApiMember>(`${this.base}/${id}/unsuspend`, {})
+            .pipe(map(mapMember), this.wrote());
     }
 
     /**
@@ -185,9 +219,10 @@ export class MembersService {
      * medals, and safe to press twice — see {@link DeriveFromDiscordResult}.
      */
     deriveFromDiscord(id: string): Observable<DeriveFromDiscordResult> {
-        return this.http
-            .post<ApiDeriveResult>(`${this.base}/${id}/derive-from-discord`, {})
-            .pipe(map((res) => ({ ...res, member: mapMember(res.member) })));
+        return this.http.post<ApiDeriveResult>(`${this.base}/${id}/derive-from-discord`, {}).pipe(
+            map((res) => ({ ...res, member: mapMember(res.member) })),
+            this.wrote(),
+        );
     }
 
     getServiceRecord(id: string): Observable<ServiceRecordEntry[]> {

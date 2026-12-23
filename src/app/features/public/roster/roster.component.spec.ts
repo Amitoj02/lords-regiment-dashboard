@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { RosterComponent, SEARCH_DEBOUNCE_MS } from './roster.component';
 import { AuthService, CurrentUser } from '../../../core/services/auth.service';
 import { MembersService } from '../../../core/services/members.service';
@@ -151,6 +151,10 @@ interface SetupOptions {
     enrichment?: Member[];
     /** Make the enrichment call blow up, to prove the page survives it. */
     enrichmentFails?: boolean;
+    /** The members the public roster leaves off — the staff-only list (T-0317). */
+    unlisted?: Member[];
+    /** Make the staff-only list's call blow up. */
+    unlistedFails?: boolean;
 }
 
 describe('RosterComponent — the public roster (T-0287)', () => {
@@ -171,13 +175,18 @@ describe('RosterComponent — the public roster (T-0287)', () => {
             // Each request consumes the next scripted page and then repeats the
             // last one, so a test only has to script the pages it asserts on.
             .and.callFake(() => of(pages[Math.min(call++, pages.length - 1)]));
-        getAll = jasmine
-            .createSpy('getAll')
-            .and.returnValue(
-                options.enrichmentFails
-                    ? throwError(() => new Error('401'))
-                    : of(options.enrichment ?? []),
-            );
+        // Answers per listing, as the API does: `listed` is the enrichment for
+        // the public table, `unlisted` the staff-only list under it (T-0317).
+        getAll = jasmine.createSpy('getAll').and.callFake((listing?: string) => {
+            if (listing === 'unlisted') {
+                return options.unlistedFails
+                    ? throwError(() => new Error('500'))
+                    : of(options.unlisted ?? []);
+            }
+            return options.enrichmentFails
+                ? throwError(() => new Error('401'))
+                : of(options.enrichment ?? []);
+        });
         navigateByUrl = jasmine.createSpy('navigateByUrl').and.resolveTo(true);
         seoApply = jasmine.createSpy('apply');
 
@@ -211,8 +220,9 @@ describe('RosterComponent — the public roster (T-0287)', () => {
         return fixture.nativeElement as HTMLElement;
     }
 
+    /** The PUBLIC table's column heads — not the staff-only list's. */
     function headers(el: HTMLElement): string[] {
-        return Array.from(el.querySelectorAll('thead th')).map(
+        return Array.from(el.querySelectorAll('.roster-panel:not(.roster-unlisted) thead th')).map(
             (th) => th.textContent?.trim() ?? '',
         );
     }
@@ -221,8 +231,20 @@ describe('RosterComponent — the public roster (T-0287)', () => {
         return Array.from(el.querySelectorAll<HTMLTableRowElement>('tbody tr.roster-row'));
     }
 
+    /** The PUBLIC table's row menus — not the staff-only list's. */
     function actionButtons(el: HTMLElement): HTMLButtonElement[] {
-        return Array.from(el.querySelectorAll<HTMLButtonElement>('.col-actions button'));
+        return Array.from(
+            el.querySelectorAll<HTMLButtonElement>('tr.roster-row .col-actions button'),
+        );
+    }
+
+    /** The staff-only list of members the public roster leaves off (T-0317). */
+    function unlistedSection(el: HTMLElement): HTMLElement | null {
+        return el.querySelector<HTMLElement>('.roster-unlisted');
+    }
+
+    function unlistedRows(el: HTMLElement): HTMLTableRowElement[] {
+        return Array.from(el.querySelectorAll<HTMLTableRowElement>('tr.roster-unlisted-row'));
     }
 
     function buttonLabelled(el: HTMLElement, text: string): HTMLButtonElement {
@@ -323,7 +345,9 @@ describe('RosterComponent — the public roster (T-0287)', () => {
                 enrichment: [member({ id: 'm1', lastSeen: new Date().toISOString() })],
             });
 
-            expect(getAll).toHaveBeenCalledTimes(1);
+            // Enrichment is the LISTED side only (T-0317): a hidden member's
+            // record could never match a public row.
+            expect(getAll).toHaveBeenCalledWith('listed');
             expect(headers(el)).toContain('Status');
             expect(headers(el)).toContain('Last Seen');
             expect(el.textContent).toContain('Today');
@@ -673,20 +697,235 @@ describe('RosterComponent — the public roster (T-0287)', () => {
             expect(component.selectedMember).toEqual(enriched);
         });
 
-        it('reflects a rank change from the modal on the public row without a refetch', () => {
+        it('reflects a rank change from the modal on the public row before the refetch lands', () => {
             const el = withEnrichment([member({ id: 'm1' })]);
-            getRoster.calls.reset();
+            // Hold the refetch open: what is on screen is the in-place patch alone.
+            getRoster.and.returnValue(new Subject<PublicRosterPage>());
 
             component.onMemberUpdated(
                 member({ id: 'm1', rank: 'Colour Sergeant', rankId: 'rank-csgt' }),
             );
             fixture.detectChanges();
 
-            expect(getRoster).not.toHaveBeenCalled();
             expect(component.members[0].rank).toBe('Colour Sergeant');
-            expect(el.querySelector('.roster-rank-label')?.textContent?.trim()).toBe(
+            expect(el.querySelector('tr.roster-row .roster-rank-label')?.textContent?.trim()).toBe(
                 'Colour Sergeant',
             );
+        });
+
+        // T-0317. Whether the member is still on the public roster after the
+        // action is the SERVER's call — so the page is asked for again rather
+        // than the listing rule being re-derived here.
+        it('re-reads the page after an action, so a member it took off the public roster drops out', () => {
+            const turncoat = member({ id: 'm2', inGameName: 'Turncoat' });
+            const el = setup({
+                session: currentUser(),
+                enrichment: [member({ id: 'm1' }), turncoat],
+                pages: [
+                    page([
+                        publicMember({ id: 'm1' }),
+                        publicMember({ id: 'm2', inGameName: 'Turncoat' }),
+                    ]),
+                    // What the server holds once the ban has landed.
+                    page([publicMember({ id: 'm1' })]),
+                ],
+            });
+            expect(rows(el).length).toBe(2);
+            const banned = { ...turncoat, bannedAt: '2026-12-01T00:00:00.000Z' };
+            getAll.and.callFake((listing?: string) =>
+                of(listing === 'unlisted' ? [banned] : [member({ id: 'm1' })]),
+            );
+            getRoster.calls.reset();
+            getAll.calls.reset();
+
+            component.onMemberUpdated(banned);
+            fixture.detectChanges();
+
+            expect(getRoster).toHaveBeenCalledTimes(1);
+            expect(lastQuery().page).toBe(1);
+            expect(rows(el).length).toBe(1);
+            expect(rows(el)[0].textContent).not.toContain('Turncoat');
+            // ...and it turns up in the staff list, where it can still be managed.
+            expect(getAll).toHaveBeenCalledWith('unlisted');
+            expect(unlistedRows(el).length).toBe(1);
+            expect(unlistedRows(el)[0].textContent).toContain('Turncoat');
+            expect(unlistedRows(el)[0].textContent).toContain('Banned');
+        });
+
+        it('steps back a page when the refetch lands past the new end of the roster', () => {
+            // The only row on page 2 was just taken off the public roster: the
+            // server now answers page 2 with nothing, and a total that fits on 1.
+            setup({
+                session: currentUser(),
+                pages: [
+                    page([publicMember({ id: 'm9' })], {
+                        page: 2,
+                        total: PUBLIC_ROSTER_PAGE_SIZE + 1,
+                        hasPrev: true,
+                    }),
+                    page([], { page: 2, total: PUBLIC_ROSTER_PAGE_SIZE, hasPrev: true }),
+                    page([publicMember({ id: 'm1' })], {
+                        page: 1,
+                        total: PUBLIC_ROSTER_PAGE_SIZE,
+                    }),
+                ],
+            });
+            getRoster.calls.reset();
+
+            component.onMemberUpdated(member({ id: 'm9', bannedAt: '2026-12-01T00:00:00.000Z' }));
+            fixture.detectChanges();
+
+            expect(getRoster.calls.allArgs().map(([q]) => (q as PublicRosterQuery).page)).toEqual([
+                2, 1,
+            ]);
+            expect(component.page).toBe(1);
+            expect(component.members.map((m) => m.id)).toEqual(['m1']);
+        });
+
+        it('does not step back from an empty roster', () => {
+            // Page 1 with nothing on it is "no members", not "past the end".
+            setup({ pages: [page([], { page: 1, total: 0 })] });
+            expect(getRoster).toHaveBeenCalledTimes(1);
+            expect(component.page).toBe(1);
+        });
+    });
+
+    // ── Staff only: the members the public roster leaves off (T-0317) ───────
+
+    describe('the staff-only list of hidden members', () => {
+        const mercenary = member({
+            id: 'merc-1',
+            inGameName: 'Hired Gun',
+            role: 'Mercenary',
+            rank: 'Mercenary',
+            rankId: 'rank-merc',
+        });
+        const banned = member({
+            id: 'ban-1',
+            inGameName: 'Turncoat',
+            bannedAt: '2026-11-01T00:00:00.000Z',
+            status: 'Inactive',
+        });
+
+        it('lists them for a viewer who can manage members, under its own heading', () => {
+            const el = setup({ session: currentUser(), unlisted: [mercenary, banned] });
+
+            expect(getAll).toHaveBeenCalledWith('unlisted');
+            const section = unlistedSection(el);
+            expect(section).not.toBeNull();
+            expect(section?.textContent).toContain('Not on the public roster');
+            expect(section?.textContent).toContain('Staff only');
+            expect(unlistedRows(el).map((r) => r.textContent ?? '')).toEqual([
+                jasmine.stringContaining('Hired Gun'),
+                jasmine.stringContaining('Turncoat'),
+            ]);
+            expect(unlistedRows(el)[0].textContent).toContain('Mercenary');
+            expect(unlistedRows(el)[1].textContent).toContain('Banned');
+        });
+
+        it('keeps them out of the PUBLIC table, even for staff', () => {
+            const el = setup({ session: currentUser(), unlisted: [mercenary] });
+            expect(rows(el).length).toBe(1);
+            expect(rows(el)[0].textContent).not.toContain('Hired Gun');
+        });
+
+        it('links no row to a profile — none of these members has a public one', () => {
+            const el = setup({ session: currentUser(), unlisted: [mercenary, banned] });
+            expect(unlistedSection(el)?.querySelectorAll('a').length).toBe(0);
+        });
+
+        it('is never fetched for an anonymous visitor', () => {
+            const el = setup({ unlisted: [mercenary] });
+            expect(getAll).not.toHaveBeenCalled();
+            expect(unlistedSection(el)).toBeNull();
+        });
+
+        it('is never fetched for a signed-in member who cannot manage members', () => {
+            const el = setup({
+                session: currentUser({ role: 'Member', capabilities: [] }),
+                unlisted: [mercenary],
+            });
+            expect(getAll).toHaveBeenCalledWith('listed');
+            expect(getAll).not.toHaveBeenCalledWith('unlisted');
+            expect(unlistedSection(el)).toBeNull();
+        });
+
+        it('is offered on either capability the admin-action modal accepts', () => {
+            const el = setup({
+                session: currentUser({ role: 'Moderator', capabilities: ['edit_ranks_medals'] }),
+                unlisted: [mercenary],
+            });
+            expect(unlistedRows(el).length).toBe(1);
+        });
+
+        it('renders nothing when nobody is hidden', () => {
+            const el = setup({ session: currentUser(), unlisted: [] });
+            expect(unlistedSection(el)).toBeNull();
+        });
+
+        it('fails quietly: a list that did not load leaves the public table alone', () => {
+            const el = setup({ session: currentUser(), unlistedFails: true });
+            expect(unlistedSection(el)).toBeNull();
+            expect(rows(el).length).toBe(1);
+            expect(el.querySelector('.roster-error')).toBeNull();
+        });
+
+        it('offers the row menu only where the API permits an action', () => {
+            const el = setup({
+                session: currentUser(),
+                unlisted: [mercenary, { ...banned, permittedActions: nonePermitted() }],
+            });
+            const menus = Array.from(
+                el.querySelectorAll<HTMLButtonElement>('tr.roster-unlisted-row button'),
+            );
+            expect(menus.length).toBe(1);
+            expect(menus[0].getAttribute('aria-label')).toBe('Member actions for Hired Gun');
+        });
+
+        it('opens the admin-action modal on the hidden member', () => {
+            const el = setup({ session: currentUser(), unlisted: [mercenary] });
+            el.querySelector<HTMLButtonElement>('tr.roster-unlisted-row button')?.click();
+            expect(component.selectedMember).toEqual(mercenary);
+        });
+
+        it('refuses to open the modal on a hidden member nothing is permitted on', () => {
+            const locked = { ...mercenary, permittedActions: nonePermitted() };
+            setup({ session: currentUser(), unlisted: [locked] });
+            component.openUnlistedActions(locked);
+            expect(component.selectedMember).toBeNull();
+        });
+
+        it('puts a member back on the public roster when an action lists them again', () => {
+            const unbanned = { ...banned, bannedAt: null, status: 'Active' as const };
+            const el = setup({
+                session: currentUser(),
+                unlisted: [banned],
+                pages: [
+                    page([publicMember()]),
+                    page([publicMember(), publicMember({ id: 'ban-1', inGameName: 'Turncoat' })]),
+                ],
+            });
+            getAll.and.callFake((listing?: string) =>
+                of(listing === 'unlisted' ? [] : [member(), unbanned]),
+            );
+
+            component.onMemberUpdated(unbanned);
+            fixture.detectChanges();
+
+            expect(rows(el).length).toBe(2);
+            expect(rows(el)[1].textContent).toContain('Turncoat');
+            expect(unlistedSection(el)).toBeNull();
+        });
+
+        it('updates the hidden row in place while the refetch is in flight', () => {
+            setup({ session: currentUser(), unlisted: [mercenary] });
+            // Hold both refetches open.
+            getRoster.and.returnValue(new Subject<PublicRosterPage>());
+            getAll.and.returnValue(new Subject<Member[]>());
+
+            component.onMemberUpdated({ ...mercenary, rank: 'Private', rankId: 'rank-pte' });
+
+            expect(component.unlisted[0].rank).toBe('Private');
         });
     });
 
