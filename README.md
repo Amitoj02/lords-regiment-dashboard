@@ -113,6 +113,7 @@ Four areas, each a lazy-loaded feature module with its own route table.
 | `/app/admin/audit`        | The audit ledger: search, actor, action and date-range filters, a row-detail modal with a JSON before/after diff, and CSV export                                                                                                                                           |
 | `/app/admin/settings`     | Five sections in two groups — _Regiment_: profile & visibility, Discord & Adjutant, roles & permissions (`manage_settings`); _Public pages_: landing & sign-in, legal documents (`manage_regiment_details`). Entry is `settingsAccessGuard`; exit is `unsavedChangesGuard` |
 | `/app/admin/bot`          | Connection snapshot, verify-connection, full role resync, recent bot operations with a resolve action. Reached from Settings; intentionally absent from the sidebar                                                                                                        |
+| `/app/game-server`        | The Holdfast server: live state and usage, start / restart / stop, reinstall, and the slot for the config editor. Each needs its own `*_game_server` capability and any one opens the page. Entry is `gameServerGuard`                                                     |
 
 </details>
 
@@ -223,7 +224,7 @@ Four decisions shape everything else in this repo.
 
 **Routing.** Route tables are not all in one file: there is the root table in [`app-routing.module.ts`](./src/app/app-routing.module.ts) plus an inline table in each feature module. Declaration order matters — `guild-required` and `app/admin` are declared _before_ their prefix-matching siblings so the parent route can't swallow them.
 
-**Guards are functions, not classes.** Eight `CanActivateFn` in [`src/app/core/guards/`](./src/app/core/guards) plus one `CanDeactivateFn` alongside the settings screen. `settings-access.guard.ts` exports `SETTINGS_CAPABILITIES` and the sidebar imports that same constant, so the link and the route it points at are physically incapable of disagreeing.
+**Guards are functions, not classes.** Nine `CanActivateFn` in [`src/app/core/guards/`](./src/app/core/guards) plus one `CanDeactivateFn` alongside the settings screen. `settings-access.guard.ts` exports `SETTINGS_CAPABILITIES` and the sidebar imports that same constant, so the link and the route it points at are physically incapable of disagreeing.
 
 <details>
 <summary>The guard table</summary>
@@ -236,6 +237,7 @@ Four decisions shape everything else in this repo.
 | `onboardingGuard`                                                   | Signed in but not yet a member                                                  |
 | `manageEventsGuard` · `submitGalleryGuard` · `moderateGalleryGuard` | One capability each                                                             |
 | `settingsAccessGuard`                                               | Passes on **any** settings capability; exports the constant the sidebar imports |
+| `gameServerGuard`                                                   | Passes on **any** game server capability                                        |
 | `unsavedChangesGuard`                                               | The lone `CanDeactivateFn` — confirms before leaving a dirty settings form      |
 
 </details>
@@ -255,7 +257,7 @@ Four decisions shape everything else in this repo.
 src/
 ├── app/
 │   ├── core/                    # singletons — provided in root, imported once
-│   │   ├── guards/              # 8 functional CanActivateFn
+│   │   ├── guards/              # 9 functional CanActivateFn
 │   │   ├── interceptors/        # jwt.interceptor.ts
 │   │   ├── models/              # TS interfaces mirroring API responses
 │   │   ├── services/            # 14 root services (12 of them talk to the API)

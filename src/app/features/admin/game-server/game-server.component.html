@@ -1,0 +1,187 @@
+<hf-app-shell [activeRoute]="'game-server'" [crumbs]="crumbs">
+    <div class="page">
+        <div class="page-head between">
+            <div>
+                <div class="page-sub">Theatre of War</div>
+                <h1 class="page-title serif-display">Game Server</h1>
+            </div>
+        </div>
+
+        @if (outOfDate) {
+        <hf-notice class="gs-notice" variant="warn">
+            {{ status ? 'The status could not be refreshed and may be out of date.' : 'The status
+            could not be loaded.' }} Trying again…
+        </hf-notice>
+        } @if (!status) { @if (!outOfDate) {
+        <div class="empty">
+            <div class="e-body">Checking on the server…</div>
+        </div>
+        } } @else if (status.availability !== 'available') {
+        <hf-notice
+            [variant]="status.availability === 'not_configured' ? 'info' : 'warn'"
+            [body]="status.problem ?? ''"
+        ></hf-notice>
+        } @else {
+        <div class="panel gs-server">
+            <div class="gs-head">
+                <div>
+                    <div class="gs-state" role="status">
+                        <span
+                            class="status-dot gs-dot"
+                            [class.gs-dot--running]="status.state === 'running'"
+                            [class.gs-dot--changing]="changing"
+                        ></span>
+                        {{ stateLabel }}
+                    </div>
+                    <h2 class="gs-name">{{ status.name }}</h2>
+                    @if (status.address) {
+                    <div class="gs-address mono">{{ status.address }}</div>
+                    }
+                </div>
+
+                @if (can('control_game_server')) {
+                <div class="gs-power" role="group" aria-label="Power">
+                    <button
+                        type="button"
+                        class="btn btn-primary"
+                        [disabled]="!accepts('start')"
+                        (click)="send('start')"
+                    >
+                        Start
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-secondary"
+                        [disabled]="!accepts('restart')"
+                        (click)="send('restart')"
+                    >
+                        Restart
+                    </button>
+                    @if (killable) {
+                    <button
+                        type="button"
+                        class="btn btn-destructive"
+                        [disabled]="!accepts('kill')"
+                        (click)="killDialog.showModal()"
+                    >
+                        Kill
+                    </button>
+                    } @else {
+                    <button
+                        type="button"
+                        class="btn btn-destructive"
+                        [disabled]="!accepts('stop')"
+                        (click)="send('stop')"
+                    >
+                        Stop
+                    </button>
+                    }
+                </div>
+                }
+            </div>
+
+            @if (interruption; as reason) {
+            <hf-notice
+                class="gs-interruption"
+                variant="warn"
+                [body]="reason.explanation"
+            ></hf-notice>
+            }
+
+            <div class="gs-figures">
+                @for (figure of figures; track figure.label) {
+                <hf-stat-tile
+                    [label]="figure.label"
+                    [value]="figure.value"
+                    [foot]="figure.foot"
+                ></hf-stat-tile>
+                }
+            </div>
+
+            @if (status.state && !status.live) {
+            <p class="field-hint gs-lag">
+                The live connection to the server is down. What you see here can be up to 20 seconds
+                old.
+            </p>
+            }
+        </div>
+
+        <div class="gs-more">
+            @if (can('reinstall_game_server')) {
+            <div class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">Reinstall</h2>
+                </div>
+                <div class="panel-body">
+                    <p class="gs-text">
+                        Stops the server and runs the installer that first set it up.
+                        <strong>Some files may be deleted or changed</strong>, so keep a copy of
+                        anything you need. The server stays off afterwards until someone starts it.
+                    </p>
+                    <button
+                        type="button"
+                        class="btn btn-destructive btn-sm"
+                        [disabled]="acting || !status.canReinstall"
+                        (click)="reinstallDialog.showModal()"
+                    >
+                        Reinstall server
+                    </button>
+                </div>
+            </div>
+            } @if (can('configure_game_server')) {
+            <div class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">Configuration</h2>
+                    <span class="badge brass">Coming soon</span>
+                </div>
+                <div class="panel-body">
+                    <p class="gs-text">
+                        The Holdfast config editor will open from here once it is ready.
+                    </p>
+                </div>
+            </div>
+            }
+        </div>
+        }
+    </div>
+
+    <!-- Native dialogs: the browser keeps focus inside them, closes them on Escape
+         and puts focus back afterwards. Cancel comes first so that it gets focus. -->
+    <dialog #killDialog class="gs-dialog" aria-labelledby="gs-kill-title">
+        <h2 id="gs-kill-title" class="panel-title">Kill the server?</h2>
+        <p class="gs-text">
+            It has been asked to stop and is still shutting down. Forcing it off now can corrupt its
+            data.
+        </p>
+        <div class="gs-dialog-actions">
+            <button type="button" class="btn btn-ghost" (click)="killDialog.close()">Cancel</button>
+            <button
+                type="button"
+                class="btn btn-destructive"
+                (click)="killDialog.close(); send('kill')"
+            >
+                Kill server
+            </button>
+        </div>
+    </dialog>
+
+    <dialog #reinstallDialog class="gs-dialog" aria-labelledby="gs-reinstall-title">
+        <h2 id="gs-reinstall-title" class="panel-title">Reinstall the server?</h2>
+        <p class="gs-text">
+            Everyone playing is disconnected, and some files on the server may be deleted or
+            changed. This cannot be undone.
+        </p>
+        <div class="gs-dialog-actions">
+            <button type="button" class="btn btn-ghost" (click)="reinstallDialog.close()">
+                Cancel
+            </button>
+            <button
+                type="button"
+                class="btn btn-destructive"
+                (click)="reinstallDialog.close(); reinstall()"
+            >
+                Yes, reinstall it
+            </button>
+        </div>
+    </dialog>
+</hf-app-shell>

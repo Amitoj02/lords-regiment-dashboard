@@ -1,0 +1,166 @@
+.gs-notice {
+    display: block;
+    margin-bottom: 16px;
+}
+
+// The mobile layer pads every .panel; this one lays out its own edges.
+.gs-server {
+    padding: 0;
+}
+
+.gs-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 14px;
+}
+
+.gs-state {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--t-200);
+}
+
+.gs-dot {
+    width: 9px;
+    height: 9px;
+    background: var(--status-offline);
+
+    &--running {
+        background: var(--status-online);
+    }
+
+    &--changing {
+        background: var(--brass-400);
+        animation: gs-pulse 1.2s ease-in-out infinite;
+    }
+}
+
+@keyframes gs-pulse {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gs-dot--changing {
+        animation: none;
+    }
+}
+
+.gs-name {
+    margin: 8px 0 2px;
+    font-family: var(--serif);
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--t-100);
+    overflow-wrap: anywhere;
+}
+
+.gs-address {
+    font-size: 12px;
+    color: var(--t-300);
+}
+
+.gs-power {
+    display: flex;
+    gap: 8px;
+
+    .btn {
+        min-width: 92px;
+    }
+}
+
+.gs-interruption {
+    display: block;
+    padding: 0 14px 16px;
+}
+
+.gs-figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    border-top: 1px solid var(--rule);
+    // The serif's default figures are old-style, where "0h 0m" reads as "oh om".
+    font-variant-numeric: lining-nums tabular-nums;
+}
+
+.gs-lag {
+    margin: 0;
+    padding: 0 14px 14px;
+}
+
+.gs-more {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    align-items: start;
+    gap: 16px;
+    margin-top: 16px;
+
+    .panel-title {
+        margin: 0;
+    }
+}
+
+.gs-text {
+    margin: 0 0 14px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--t-300);
+
+    &:last-child {
+        margin-bottom: 0;
+    }
+
+    strong {
+        color: var(--t-100);
+        font-weight: 600;
+    }
+}
+
+.gs-dialog {
+    width: min(440px, calc(100vw - 32px));
+    margin: auto;
+    padding: 20px;
+    background: var(--ink-800);
+    color: var(--t-200);
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-3);
+    box-shadow: var(--shadow-2);
+
+    &::backdrop {
+        background: rgba(11, 14, 20, 0.6);
+        backdrop-filter: blur(2px);
+    }
+
+    .panel-title {
+        margin: 0 0 8px;
+    }
+}
+
+.gs-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+@media (max-width: 820px) {
+    .gs-power {
+        width: 100%;
+
+        .btn {
+            flex: 1;
+            min-width: 0;
+        }
+    }
+
+    .gs-figures {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

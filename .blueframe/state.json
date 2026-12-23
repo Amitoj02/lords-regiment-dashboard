@@ -1,10 +1,10 @@
 {
   "version": 1,
   "project": "lords-regiment-dashboard",
-  "lastSyncedCommit": "26c1d0af8cd8773a18819b6b14907801572a35ed",
-  "lastSyncedAt": "2026-12-06T18:43:51Z",
-  "notesForNextSession": "T-0317 (with backend T-0310): staff list of hidden members on the roster, a self/staff fallback for profiles that are not public, and public members reads that skip the browser cache for 5 minutes after any MembersService write. PRs: frontend #92, backend #108, to be merged together and deployed in one run; the follow-up sync records the deploy.\n\nT-0315 reached production with the 2026-09-25 deploy (run 36198553880), so it is deployed here now too.\n\nTHE ONE THING WORTH KNOWING (unchanged): origin/fix/link-preview-logo-card (PR #78) holds a finished, never-merged fix (the crest, not banner.png, as the default unfurl card), filed there as T-0311, an id main had already given to likes and views. It is re-recorded here as T-0316 (backend T-0306). Merge its code, but resolve .blueframe/state.json by hand.\n\nUnchanged: migrating off @angular-devkit/build-angular to @angular/build is the honest fix that deletes the qs/uuid overrides block, and TypeScript 7 waits for the next Angular major. Locally the Angular CLI needs Node >= 22.22.3 (the cloud container ships 22.22.2), and Karma's Chrome needs --no-sandbox when running as root.",
-  "nextIdCounter": 318,
+  "lastSyncedCommit": "20ff77cc247dbf6a9314d9b169b451acdaf51f79",
+  "lastSyncedAt": "2026-12-23T05:39:42Z",
+  "notesForNextSession": "T-0318 (with backend T-0311): the Game Server page, merged in both repos on 2026-12-23 for one deploy run the same day. The config editor the owner is building goes in the Configuration panel of features/admin/game-server, already gated on configure_game_server. T-0317 is taken by the unmerged fix/public-roster-visibility (PR #92), which is why this is not T-0317; whichever merges second keeps nextIdCounter at 319. PR #92 is still owed: its backend half (T-0310) goes live with this deploy, and until #92 follows, staff cannot list hidden members and a new mercenary's own sign-in ends on \"Member not found\".\n\nT-0315 (\"Welcome new members\" switch, welcome channel optional) is implemented on claude/eloquent-meitner-hqqsm1 and NOT merged. It needs backend T-0305 live first or alongside: the API rejects unknown fields, so this web image against an older API fails every bot-settings save.\n\nThis sync found dev fully merged to main, so every review task was advanced to deployed, with the merge that landed it named in its history.\n\nTHE ONE THING WORTH KNOWING: origin/fix/link-preview-logo-card holds a finished, never-merged fix (the crest, not banner.png, as the default unfurl card), filed there as T-0311, an id main had already given to likes and views. It is re-recorded here as T-0316 (backend T-0306). Merge its code, but resolve .blueframe/state.json by hand.\n\nUnchanged: migrating off @angular-devkit/build-angular to @angular/build is the honest fix that deletes the qs/uuid overrides block, and TypeScript 7 waits for the next Angular major. Locally the Angular CLI needs Node >= 22.22.3 (the cloud container ships 22.22.2), and Karma's Chrome needs --no-sandbox when running as root.",
+  "nextIdCounter": 319,
   "connections": [],
   "tasks": [
     {
@@ -21327,6 +21327,90 @@
           "note": "implemented on fix/public-roster-visibility (26c1d0a), PR #92; 911/911 specs, lint, build; ships with backend T-0310 (PR #108) in one deploy run"
         }
       ]
+    },
+    {
+      "id": "T-0318",
+      "title": "Game Server page: live state, power buttons and reinstall",
+      "summary": "Owner request 2026-12-22, the dashboard half of lords-dashboard-backend:T-0311. /app/game-server shows the Holdfast server's state and usage and offers Start, Restart, Stop (Kill, once it is stopping) and Reinstall, each only to holders of its capability, plus a panel reserved for the config editor. The buttons are drawn from availableSignals in the API's answer, never from the state, so the page cannot offer what the API would refuse. It polls every 3s, every 1s while something is happening, and not at all in a hidden tab. Kill and Reinstall ask first in a native dialog, which closes by itself when the action stops being possible. The sidebar entry, gameServerGuard and the staff gate share GAME_SERVER_CAPABILITIES. Against an older API none of the three capabilities arrives, so the page is hidden and unreachable.",
+      "status": "deployed",
+      "type": "feature",
+      "size": "M",
+      "sizeWeight": 3,
+      "area": "admin",
+      "feature": "game-server",
+      "subfeature": "controls-page",
+      "repo": "",
+      "paths": [
+        "src/app/features/admin/game-server/",
+        "src/app/core/models/game-server.model.ts",
+        "src/app/core/services/game-server.service.ts",
+        "src/app/core/guards/game-server.guard.ts",
+        "src/app/core/guards/staff.guard.ts",
+        "src/app/features/admin/admin.module.ts",
+        "src/app/shared/components/sidebar/"
+      ],
+      "dependsOn": [
+        "lords-dashboard-backend:T-0311"
+      ],
+      "blocks": [],
+      "questions": [],
+      "testPlan": [
+        {
+          "desc": "unit: the page (which control shows for which capability, polling pace, no overlapping requests, nothing while hidden, a late answer never undoing an action), its figures, the service, the guard and the sidebar entry",
+          "status": "passed"
+        },
+        {
+          "desc": "browser: every control against the simulated server, then Start, Stop, Restart and a full reinstall against the real one (it stops too quickly for Kill to be pressed); Cancel is focused first and Escape closes both dialogs; no sideways scrolling at 390px and 700px",
+          "status": "passed"
+        },
+        {
+          "desc": "browser: a member granted only control_game_server sees the status and the power buttons, but neither Reinstall nor Configuration",
+          "status": "passed"
+        },
+        {
+          "desc": "format:check, lint with the contrast guard, production build and test:ci (890 tests) green locally",
+          "status": "passed"
+        },
+        {
+          "desc": "POST-DEPLOY: an Admin finds Game Server in the sidebar, and a member with none of the three capabilities is sent away from /app/game-server",
+          "status": "pending"
+        }
+      ],
+      "regressionRisk": [
+        {
+          "desc": "STAFF_CAPABILITIES now includes the three game server capabilities, so granting any of them to a Member lets that member into /app, where they see the Overview and this page.",
+          "status": "open",
+          "notedAt": "2026-12-23T05:08:48Z"
+        },
+        {
+          "desc": "GAME_SERVER_CAPABILITIES must stay in an import-free file: staff.guard and AuthService import each other, and staff.guard spreads the list while the modules are still loading.",
+          "status": "open",
+          "notedAt": "2026-12-23T05:08:48Z"
+        }
+      ],
+      "skippedByClaude": [
+        "Did not build the config editor: the owner is building it separately. Its panel says Coming soon and only shows with configure_game_server.",
+        "Did not add the page to the mobile bottom bar or the Overview: the drawer has it, and both of those are for things most staff use."
+      ],
+      "lastTouchedCommit": "20ff77cc247dbf6a9314d9b169b451acdaf51f79",
+      "createdAt": "2026-12-23T05:08:48Z",
+      "updatedAt": "2026-12-23T05:39:42Z",
+      "history": [
+        {
+          "at": "2026-12-23T05:08:48Z",
+          "from": null,
+          "to": "review",
+          "by": "claude",
+          "note": "implemented and verified in the browser on feat/game-server-controls"
+        },
+        {
+          "at": "2026-12-23T05:39:42Z",
+          "from": "review",
+          "to": "deployed",
+          "by": "claude",
+          "note": "landed on main; the owner asked for the merge and the production deploy together. The POST-DEPLOY checks are recorded by the next sync"
+        }
+      ]
     }
   ],
   "history": [
@@ -21394,6 +21478,16 @@
       "at": "2026-12-06T18:43:51Z",
       "by": "claude",
       "note": "T-0315 advanced to deployed: landed on main via ad3d5ac (PR #91) and shipped by deploy run 36198553880"
+    },
+    {
+      "at": "2026-12-23T05:08:48Z",
+      "by": "claude",
+      "note": "T-0318 created and implemented: the Game Server page; coupled with backend T-0311"
+    },
+    {
+      "at": "2026-12-23T05:39:42Z",
+      "by": "claude",
+      "note": "T-0318 landed on main"
     }
   ]
 }
