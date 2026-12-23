@@ -1,4 +1,5 @@
 import { SidebarComponent } from './sidebar.component';
+import { GAME_SERVER_CAPABILITIES } from '../../../core/models/game-server.model';
 
 /**
  * The sidebar is the staff console's nav (T-0287). Its entries are almost all
@@ -35,6 +36,7 @@ describe('SidebarComponent', () => {
                 { key: 'audit', route: '/app/audit' },
                 { key: 'settings', route: '/app/settings' },
                 { key: 'bot', route: '/app/bot' },
+                { key: 'game-server', route: '/app/game-server' },
             ]);
         });
 
@@ -72,6 +74,7 @@ describe('SidebarComponent', () => {
                 'edit_ranks_medals',
                 'view_audit_log',
                 'manage_settings',
+                'control_game_server',
             ]);
             expect(keys).toEqual([
                 'overview',
@@ -82,7 +85,15 @@ describe('SidebarComponent', () => {
                 'audit',
                 'settings',
                 'bot',
+                'game-server',
             ]);
+        });
+
+        it('shows Game Server for any one of its capabilities, on its own (T-0318)', () => {
+            for (const capability of GAME_SERVER_CAPABILITIES) {
+                expect(keysFor(false, [capability])).toEqual(['overview', 'game-server']);
+            }
+            expect(keysFor(true, ['manage_settings'])).not.toContain('game-server');
         });
 
         it('gives a gallery-only Moderator the queue and nothing else to click', () => {

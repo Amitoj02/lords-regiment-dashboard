@@ -14,7 +14,9 @@ import { unsavedChangesGuard } from './settings/unsaved-changes.guard';
 import { settingsAccessGuard } from '../../core/guards/settings-access.guard';
 import { manageEventsGuard } from '../../core/guards/manage-events.guard';
 import { moderateGalleryGuard } from '../../core/guards/moderate-gallery.guard';
+import { gameServerGuard } from '../../core/guards/game-server.guard';
 import { BotStatusComponent } from './bot-status/bot-status.component';
+import { GameServerComponent } from './game-server/game-server.component';
 import { EventsAdminComponent } from './events-admin/events-admin.component';
 import { EventCreateComponent } from './event-create/event-create.component';
 import { GalleryModComponent } from './gallery-mod/gallery-mod.component';
@@ -78,6 +80,12 @@ const routes: Routes = [
         canDeactivate: [unsavedChangesGuard],
     },
     { path: 'bot', component: BotStatusComponent, title: 'Discord Bot' },
+    {
+        path: 'game-server',
+        component: GameServerComponent,
+        canActivate: [gameServerGuard],
+        title: 'Game Server',
+    },
 
     // ── Old staff URLs, kept alive permanently (T-0287) ─────────────────────
     // The member-facing half of this table lives in PublicModule; these are the
@@ -105,6 +113,7 @@ const routes: Routes = [
         RegimentPresentationComponent,
         LegalEditorComponent,
         BotStatusComponent,
+        GameServerComponent,
         EventsAdminComponent,
         EventCreateComponent,
         GalleryModComponent,

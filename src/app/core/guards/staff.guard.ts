@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, UrlTree } from '@angular/router';
+import { GAME_SERVER_CAPABILITIES } from '../models/game-server.model';
 import { AuthService } from '../services/auth.service';
 
 /**
@@ -22,6 +23,7 @@ export const STAFF_CAPABILITIES = [
     'manage_roles',
     'manage_settings',
     'manage_regiment_details',
+    ...GAME_SERVER_CAPABILITIES,
 ] as const;
 
 /** True when the caller holds at least one dashboard-worthy capability. */

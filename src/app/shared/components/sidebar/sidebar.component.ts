@@ -1,5 +1,6 @@
 import { Component, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { SETTINGS_CAPABILITIES } from '../../../core/guards/settings-access.guard';
+import { GAME_SERVER_CAPABILITIES } from '../../../core/models/game-server.model';
 
 export interface NavUser {
     /** Signed-in member uid. */
@@ -166,6 +167,17 @@ export class SidebarComponent {
             icon: 'bot',
             group: 'administrative',
             adminOnly: true,
+            enabled: true,
+        },
+        // The list `gameServerGuard` checks, for the same reason as Settings.
+        {
+            label: 'Game Server',
+            key: 'game-server',
+            route: '/app/game-server',
+            icon: 'server',
+            group: 'administrative',
+            adminOnly: true,
+            anyCapability: GAME_SERVER_CAPABILITIES,
             enabled: true,
         },
     ];
