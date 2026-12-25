@@ -54,6 +54,17 @@ module.exports = tseslint.config(
                 'error',
                 { type: 'element', prefix: ['app', 'hf'], style: 'kebab-case' },
             ],
+            // A value in an address of the API has to stay one part of it, whatever it holds.
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector:
+                        'TemplateLiteral:has(> MemberExpression[property.name=/^(base|apiBaseUrl)$/]) > ' +
+                        ':matches(Identifier:not([name=/^q(uery)?$/]), ChainExpression, ' +
+                        'MemberExpression:not([property.name=/^(base|apiBaseUrl)$/]))',
+                    message: 'Put this through pathPart().',
+                },
+            ],
         },
     },
     {

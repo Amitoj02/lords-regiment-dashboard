@@ -20,6 +20,7 @@ import {
     SavedConfigDraft,
     StartConfigChange,
 } from '../models/game-config.model';
+import { pathPart } from './path-part';
 
 /** The most entries of a history that the API gives at once. */
 export const LONGEST_HISTORY_PAGE = 100;
@@ -49,38 +50,38 @@ export class GameConfigService {
     }
 
     update(id: string, changes: ConfigChanges): Observable<ConfigSummary> {
-        return this.http.patch<ConfigSummary>(`${this.base}/${id}`, changes);
+        return this.http.patch<ConfigSummary>(`${this.base}/${pathPart(id)}`, changes);
     }
 
     /** Without `change` the open draft or else the live text, with it the state after that change. */
     get(id: string, change?: number): Observable<ConfigDetail> {
         const params = change === undefined ? undefined : { change };
-        return this.http.get<ConfigDetail>(`${this.base}/${id}`, { params });
+        return this.http.get<ConfigDetail>(`${this.base}/${pathPart(id)}`, { params });
     }
 
     saveDraft(id: string, draft: DraftToSave): Observable<SavedConfigDraft> {
-        return this.http.put<SavedConfigDraft>(`${this.base}/${id}/draft`, draft);
+        return this.http.put<SavedConfigDraft>(`${this.base}/${pathPart(id)}/draft`, draft);
     }
 
     /** Only while `change` is the open draft. It stays in the history. */
     deleteDraft(id: string, change: number): Observable<void> {
-        return this.http.delete<void>(`${this.base}/${id}/draft`, { params: { change } });
+        return this.http.delete<void>(`${this.base}/${pathPart(id)}/draft`, { params: { change } });
     }
 
     /** What a put would do. Reads the database only. */
     previewPut(id: string, request: Omit<PutRequest, 'expects'>): Observable<PutPlan> {
-        return this.http.post<PutPlan>(`${this.base}/${id}/put/preview`, request);
+        return this.http.post<PutPlan>(`${this.base}/${pathPart(id)}/put/preview`, request);
     }
 
     /** Writes to the server and reads every file back, which can take over a minute. */
     put(id: string, request: PutRequest): Observable<PutResult> {
-        return this.http.post<PutResult>(`${this.base}/${id}/put`, request);
+        return this.http.post<PutResult>(`${this.base}/${pathPart(id)}/put`, request);
     }
 
     /** Newest first. `before` is the last change of the page before. */
     history(id: string, before?: number, limit = 30): Observable<ConfigHistory> {
         const params: Record<string, number> = before === undefined ? { limit } : { before, limit };
-        return this.http.get<ConfigHistory>(`${this.base}/${id}/history`, { params });
+        return this.http.get<ConfigHistory>(`${this.base}/${pathPart(id)}/history`, { params });
     }
 
     /** Which config the server reads at its next start. */
@@ -90,12 +91,15 @@ export class GameConfigService {
 
     /** The value behind a mark. The API records who asked. */
     reveal(id: string, mark: string): Observable<{ value: string }> {
-        return this.http.post<{ value: string }>(`${this.base}/${id}/reveal`, { mark });
+        return this.http.post<{ value: string }>(`${this.base}/${pathPart(id)}/reveal`, { mark });
     }
 
     /** One file with its passwords. The API records who asked. */
     download(id: string, change: number, file: string): Observable<ConfigDownload> {
-        return this.http.post<ConfigDownload>(`${this.base}/${id}/download`, { change, file });
+        return this.http.post<ConfigDownload>(`${this.base}/${pathPart(id)}/download`, {
+            change,
+            file,
+        });
     }
 }
 

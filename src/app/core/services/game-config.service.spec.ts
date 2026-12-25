@@ -55,6 +55,11 @@ describe('GameConfigService', () => {
         expect(request.params.has('change')).toBeFalse();
     });
 
+    it('keeps an id in its place, whatever is in it', () => {
+        sent(service.get('../a?b'), 'GET', `${BASE}/..%2Fa%3Fb`);
+        sent(service.reveal('../a?b', 'KEPT-VALUE-abc'), 'POST', `${BASE}/..%2Fa%3Fb/reveal`);
+    });
+
     it('reads the state after one change', () => {
         const request = sent(service.get('abc', 7), 'GET', `${BASE}/abc?change=7`);
         expect(request.params.get('change')).toBe('7');
