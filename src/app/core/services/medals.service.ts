@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import { ApiMedal, mapMedal } from '../models/api.model';
 import { Medal } from '../models/member.model';
 import { LinkDiscordResult, toLinkResult } from './link-discord-result';
+import { pathPart } from './path-part';
 
 export interface MedalPayload {
     title?: string;
@@ -30,11 +31,13 @@ export class MedalsService {
     }
 
     update(id: string, payload: MedalPayload): Observable<Medal> {
-        return this.http.patch<ApiMedal>(`${this.base}/${id}`, payload).pipe(map(mapMedal));
+        return this.http
+            .patch<ApiMedal>(`${this.base}/${pathPart(id)}`, payload)
+            .pipe(map(mapMedal));
     }
 
     delete(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.base}/${id}`);
+        return this.http.delete<void>(`${this.base}/${pathPart(id)}`);
     }
 
     /** Reorder the cabinet: `order` is medal ids top → bottom (precedence 1..N). */
@@ -50,14 +53,17 @@ export class MedalsService {
         discordRoleName?: string,
     ): Observable<LinkDiscordResult<Medal>> {
         return this.http
-            .post<ApiMedal>(`${this.base}/${id}/link-discord`, { discordRoleId, discordRoleName })
+            .post<ApiMedal>(`${this.base}/${pathPart(id)}/link-discord`, {
+                discordRoleId,
+                discordRoleName,
+            })
             .pipe(map(toLinkResult(mapMedal)));
     }
 
     /** An unlink is a re-link to nothing, so it queues a run too — holders LOSE the role. */
     unlinkDiscord(id: string): Observable<LinkDiscordResult<Medal>> {
         return this.http
-            .post<ApiMedal>(`${this.base}/${id}/unlink-discord`, {})
+            .post<ApiMedal>(`${this.base}/${pathPart(id)}/unlink-discord`, {})
             .pipe(map(toLinkResult(mapMedal)));
     }
 }

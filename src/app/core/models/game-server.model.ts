@@ -35,6 +35,22 @@ export type GameServerState = 'offline' | 'starting' | 'running' | 'stopping';
 
 export type GameServerPowerSignal = 'start' | 'stop' | 'restart' | 'kill';
 
+/** Which config the server starts with, and whether that is news to the running game. */
+export interface GameServerConfigStatus {
+    starts: string | null;
+    startsTitle: string | null;
+    /** `config`: a restart switches to another config. `files`: it reads a newer version of this one. */
+    waiting: 'nothing' | 'config' | 'files' | 'unknown';
+    /** Files of this config that are cut off, broken or empty on the server. */
+    incomplete: string[];
+    /** Files that this config needs and the server doesn't have. An older API leaves this out. */
+    missing?: string[];
+    /** The files that did arrive, when others of the newest version did not. An older API leaves this out. */
+    inPart?: string[];
+    /** Another one than the list of configs has: that list is old. An older API sends none. */
+    revision?: string;
+}
+
 export interface GameServerStatus {
     availability: GameServerAvailability;
     /** Why the server cannot be seen, worded for the reader. Null when it can. */
@@ -66,4 +82,7 @@ export interface GameServerStatus {
     diskLimitBytes: number | null;
     networkRxBytes: number | null;
     networkTxBytes: number | null;
+
+    /** Null when nobody has looked at the files yet. An older API leaves it out. */
+    config?: GameServerConfigStatus | null;
 }

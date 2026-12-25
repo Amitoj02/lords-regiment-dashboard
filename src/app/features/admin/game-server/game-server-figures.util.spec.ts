@@ -45,4 +45,16 @@ describe('game server figures (T-0318)', () => {
             { label: 'Network out', value: '—', foot: '' },
         ]);
     });
+
+    it('claims no limit before the first status is there, but keeps the room for one', () => {
+        const space = '\u00a0';
+        expect(figuresOf({})).toEqual([
+            { label: 'Uptime', value: '—', foot: '' },
+            { label: 'CPU', value: '—', foot: space },
+            { label: 'Memory', value: '—', foot: space },
+            { label: 'Disk', value: '—', foot: space },
+            { label: 'Network in', value: '—', foot: '' },
+            { label: 'Network out', value: '—', foot: '' },
+        ]);
+    });
 });

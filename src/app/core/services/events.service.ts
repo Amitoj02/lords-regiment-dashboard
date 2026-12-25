@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import { ApiEvent, PaginatedResponse, mapEvent, parseNotifyOffset } from '../models/api.model';
 import { wallClockToInstant } from '../models/event-time';
 import { EventStatus, RegimentEvent, RsvpStatus } from '../models/event.model';
+import { pathPart } from './path-part';
 
 /** A confirmed attendee row (GET/POST /events/:id/attendees). Mirrors AttendeeDto. */
 export interface EventAttendee {
@@ -42,7 +43,7 @@ export class EventsService {
     }
 
     getById(id: string): Observable<RegimentEvent> {
-        return this.http.get<ApiEvent>(`${this.base}/${id}`).pipe(map(mapEvent));
+        return this.http.get<ApiEvent>(`${this.base}/${pathPart(id)}`).pipe(map(mapEvent));
     }
 
     /**
@@ -63,7 +64,7 @@ export class EventsService {
 
     /** A single event in the member projection (GET /events/mine/:id). */
     getMineById(id: string): Observable<RegimentEvent> {
-        return this.http.get<ApiEvent>(`${this.base}/mine/${id}`).pipe(map(mapEvent));
+        return this.http.get<ApiEvent>(`${this.base}/mine/${pathPart(id)}`).pipe(map(mapEvent));
     }
 
     /**
@@ -76,12 +77,12 @@ export class EventsService {
 
     update(id: string, changes: Partial<RegimentEvent>): Observable<RegimentEvent> {
         return this.http
-            .patch<ApiEvent>(`${this.base}/${id}`, this.toBody(changes))
+            .patch<ApiEvent>(`${this.base}/${pathPart(id)}`, this.toBody(changes))
             .pipe(map(mapEvent));
     }
 
     delete(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.base}/${id}`);
+        return this.http.delete<void>(`${this.base}/${pathPart(id)}`);
     }
 
     /**
@@ -89,22 +90,26 @@ export class EventsService {
      * Accepts the template id OR any occurrence id (the backend resolves it).
      */
     deleteSeries(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.base}/${id}/series`);
+        return this.http.delete<void>(`${this.base}/${pathPart(id)}/series`);
     }
 
     // ── Lifecycle transitions (each returns the updated event) ───────────────
     archive(id: string): Observable<RegimentEvent> {
-        return this.http.post<ApiEvent>(`${this.base}/${id}/archive`, {}).pipe(map(mapEvent));
+        return this.http
+            .post<ApiEvent>(`${this.base}/${pathPart(id)}/archive`, {})
+            .pipe(map(mapEvent));
     }
 
     /** Unarchive an event — restores it to the calendar (T-0136). */
     unarchive(id: string): Observable<RegimentEvent> {
-        return this.http.post<ApiEvent>(`${this.base}/${id}/unarchive`, {}).pipe(map(mapEvent));
+        return this.http
+            .post<ApiEvent>(`${this.base}/${pathPart(id)}/unarchive`, {})
+            .pipe(map(mapEvent));
     }
 
     complete(id: string, outcome?: string, inLineCount?: number): Observable<RegimentEvent> {
         return this.http
-            .post<ApiEvent>(`${this.base}/${id}/complete`, { outcome, inLineCount })
+            .post<ApiEvent>(`${this.base}/${pathPart(id)}/complete`, { outcome, inLineCount })
             .pipe(map(mapEvent));
     }
 
@@ -115,31 +120,33 @@ export class EventsService {
         reminderOffsetMinutes?: number,
     ): Observable<RegimentEvent> {
         return this.http
-            .post<ApiEvent>(`${this.base}/${id}/rsvp`, { status, reminderOffsetMinutes })
+            .post<ApiEvent>(`${this.base}/${pathPart(id)}/rsvp`, { status, reminderOffsetMinutes })
             .pipe(map(mapEvent));
     }
 
     removeRsvp(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.base}/${id}/rsvp`);
+        return this.http.delete<void>(`${this.base}/${pathPart(id)}/rsvp`);
     }
 
     // ── Attendees ────────────────────────────────────────────────────────────
     getAttendees(id: string): Observable<EventAttendee[]> {
-        return this.http.get<EventAttendee[]>(`${this.base}/${id}/attendees`);
+        return this.http.get<EventAttendee[]>(`${this.base}/${pathPart(id)}/attendees`);
     }
 
     setAttendees(id: string, memberIds: string[]): Observable<EventAttendee[]> {
-        return this.http.post<EventAttendee[]>(`${this.base}/${id}/attendees`, { memberIds });
+        return this.http.post<EventAttendee[]>(`${this.base}/${pathPart(id)}/attendees`, {
+            memberIds,
+        });
     }
 
     /** The event's RSVP roster (who RSVP'd + their choice). Gated on ViewMembersDirectory. */
     getRsvps(id: string): Observable<EventRsvpRosterEntry[]> {
-        return this.http.get<EventRsvpRosterEntry[]>(`${this.base}/${id}/rsvps`);
+        return this.http.get<EventRsvpRosterEntry[]>(`${this.base}/${pathPart(id)}/rsvps`);
     }
 
     /** Reveal the decrypted server password (RevealEventPasswords; must have RSVP'd). */
     revealPassword(id: string): Observable<RevealedPassword> {
-        return this.http.post<RevealedPassword>(`${this.base}/${id}/reveal-password`, {});
+        return this.http.post<RevealedPassword>(`${this.base}/${pathPart(id)}/reveal-password`, {});
     }
 
     /**

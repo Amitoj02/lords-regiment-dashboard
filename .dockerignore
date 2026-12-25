@@ -7,6 +7,8 @@ dist
 .vscode
 .idea
 .blueframe
+e2e
+test-results
 task-dashboard
 Dockerfile
 .dockerignore

@@ -1,0 +1,274 @@
+<hf-app-shell [activeRoute]="'game-server'" [crumbs]="crumbs">
+    <div class="page">
+        <div class="page-head between">
+            <div>
+                <div class="page-sub">What happened to this config</div>
+                <h1 #heading class="page-title serif-display" tabindex="-1">
+                    {{ config?.title ?? 'Config History' }}
+                </h1>
+                @if (config) {
+                <div class="ch-file mono">{{ config.file }}</div>
+                }
+            </div>
+            <div class="ch-links">
+                <a class="btn btn-ghost btn-sm" routerLink="/app/game-server">
+                    <span class="back-arrow" aria-hidden="true">←</span> Game Server
+                </a>
+                <a class="btn btn-secondary btn-sm" [routerLink]="['/app/game-server/configs', id]">
+                    Edit
+                </a>
+            </div>
+        </div>
+
+        @if (problem) {
+        <hf-notice class="ch-notice" variant="warn" role="alert">
+            {{ problem }} @if (!changes.length) {
+            <div class="ch-actions">
+                <button type="button" class="btn btn-secondary btn-sm" (click)="load()">
+                    Try again
+                </button>
+            </div>
+            }
+        </hf-notice>
+        } @if (config && !config.onServer) {
+        <p class="gs-text">
+            @if (config.changedAt) { This config isn’t on the server anymore. } @else { This config
+            has never been on the server. }
+        </p>
+        } @if (config && !canWrite) {
+        <p class="gs-text">This dashboard only reads the server for now.</p>
+        } @if (!changes.length) { @if (!problem) {
+        <div class="empty">
+            <div class="e-body" role="status">
+                {{ loading ? 'Loading the history…' : 'Nothing has happened yet.' }}
+            </div>
+        </div>
+        } } @else {
+        <ol class="ch-list panel">
+            @for (change of entries; track change.id) {
+            <li [id]="'ch-change-' + change.id" tabindex="-1">
+                <ng-container *ngTemplateOutlet="entry; context: { $implicit: change }" />
+            </li>
+            }
+        </ol>
+
+        @if (more) {
+        <button
+            type="button"
+            class="btn btn-ghost ch-older"
+            [attr.aria-disabled]="loading || null"
+            (click)="loadOlder()"
+        >
+            {{ loading ? 'Loading…' : 'Show older' }}
+        </button>
+        } @if (olderProblem) {
+        <p class="field-error" role="alert">{{ olderProblem }}</p>
+        } @if (earlierDrafts.length) {
+        <details class="panel ch-drafts">
+            <summary>Earlier drafts</summary>
+            <ol class="ch-list">
+                @for (change of earlierDrafts; track change.id) {
+                <li [id]="'ch-change-' + change.id" tabindex="-1">
+                    <ng-container *ngTemplateOutlet="entry; context: { $implicit: change }" />
+                </li>
+                }
+            </ol>
+        </details>
+        } }
+    </div>
+
+    <ng-template #entry let-change>
+        @if (canOpen(change)) {
+        <button
+            type="button"
+            class="ch-entry ch-entry--opens"
+            [attr.aria-expanded]="opened?.change?.id === change.id"
+            (click)="toggle(change)"
+        >
+            <ng-container *ngTemplateOutlet="summary; context: { $implicit: change }" />
+        </button>
+        } @else {
+        <div class="ch-entry">
+            <ng-container *ngTemplateOutlet="summary; context: { $implicit: change }" />
+        </div>
+        } @if (opened && opened.change.id === change.id) {
+        <ng-container *ngTemplateOutlet="details; context: { $implicit: opened }" />
+        }
+    </ng-template>
+
+    <ng-template #summary let-change>
+        <span class="ch-when">{{ when(change.at) }}</span>
+        <span class="ch-who">{{ who(change) }}</span>
+        <span class="ch-what">
+            {{ sentence(change) }} @if (change.files.length) {
+            <span class="ch-files mono">{{ change.files.join(', ') }}</span>
+            }
+        </span>
+        <span class="ch-badges">
+            @if (change.isLive) {
+            <span class="badge brass"
+                >{{ change.outcome === 'done' ? 'On the server now' : 'Partly on the server'
+                }}</span
+            >
+            } @if (change.isWorking) {
+            <span class="badge laurel">Known to work</span>
+            } @if (change.isOpenDraft) {
+            <span class="badge blue">Current draft</span>
+            } @if (change.outcome === null) {
+            <span class="badge parch">Not settled</span>
+            } @if (change.outcome === 'cut_off') {
+            <span class="badge ox">Cut off</span>
+            }
+        </span>
+    </ng-template>
+
+    <ng-template #details let-open>
+        <div class="ch-details">
+            @switch (open.change.outcome) { @case (null) {
+            <p class="gs-text">
+                The dashboard keeps checking. Nothing else can be put on the server until it knows.
+            </p>
+            } @case ('not_written') {
+            <p class="gs-text">The server kept the old text of every file that didn’t arrive.</p>
+            } @case ('cut_off') {
+            <p class="gs-text">
+                @if (config?.health === 'cut_off') { The file on the server is incomplete. Don’t
+                restart the server before it is repaired.{{ repairOf(config) }} } @else { A file on
+                the server was incomplete after this. }
+            </p>
+            } @case ('replaced') {
+            <p class="gs-text">
+                The dashboard found a different text on the server when it checked, and left it
+                there. That text has its own entry in this list.
+            </p>
+            } }
+
+            <div role="status">
+                @if (open.comparing && !open.differences) {
+                <p class="gs-text">Looking for what changed…</p>
+                }
+            </div>
+            @if (open.problem) {
+            <hf-notice class="ch-notice" variant="warn">
+                {{ open.problem }}
+                <div class="ch-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="compare(open)">
+                        Try again
+                    </button>
+                </div>
+            </hf-notice>
+            } @if (open.detail && isBeforeConfig(open.detail)) {
+            <p class="gs-text">This config was not on the server at that time.</p>
+            } @else if (open.differences; as differences) { @if (differences.length) {
+            <h2 class="ch-heading">What changed</h2>
+            <ng-container *ngTemplateOutlet="list; context: { $implicit: differences }" />
+            } @else if (!open.unreadable.length && open.change.outcome === 'done') {
+            <p class="gs-text">Nothing changed in this config.</p>
+            } } @else if (open.detail && !open.comparing && !open.problem && open.change.outcome ===
+            'done') {
+            <p class="gs-text">This is the first version that the dashboard knows.</p>
+            } @if (open.fromServer; as differences) { @if (differences.length) {
+            <h2 class="ch-heading">Compared with the server now</h2>
+            <ng-container *ngTemplateOutlet="list; context: { $implicit: differences }" />
+            } @else if (!open.unreadable.length) {
+            <p class="gs-text">This draft says the same as the server.</p>
+            } } @for (name of open.unreadable; track name) {
+            <p class="gs-text">
+                {{ name }} is not saved as plain text, so its changes can’t be shown.
+            </p>
+            } @if (open.detail; as detail) { @if (wasOnServer(open.change, detail)) {
+            <div class="ch-actions">
+                @if (canWrite && !isOnServerNow(detail)) {
+                <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    (click)="goBack(open.change, detail)"
+                >
+                    Go back to this version
+                </button>
+                }
+                <a
+                    class="btn btn-secondary btn-sm"
+                    [routerLink]="['/app/game-server/configs', id]"
+                    [queryParams]="{ change: open.change.id }"
+                >
+                    Open in the editor
+                </a>
+                <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    [attr.aria-disabled]="marking || null"
+                    (click)="markAsWorking(open.change, !open.change.isWorking)"
+                >
+                    {{ open.change.isWorking ? "Doesn’t count as working anymore" : 'This one works'
+                    }}
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" (click)="askToDownload()">
+                    Download
+                </button>
+            </div>
+            } @else if (open.change.kind === 'draft') {
+            <div class="ch-actions">
+                <a
+                    class="btn btn-secondary btn-sm"
+                    [routerLink]="['/app/game-server/configs', id]"
+                    [queryParams]="open.change.isOpenDraft ? null : { change: open.change.id }"
+                >
+                    Open in the editor
+                </a>
+            </div>
+            } }
+        </div>
+    </ng-template>
+
+    <ng-template #list let-differences>
+        <ul class="ch-differences">
+            @for (difference of differences; track $index) {
+            <li>
+                @if (difference.title) {
+                <strong>{{ difference.title }}</strong>
+                } {{ difference.text }}
+            </li>
+            }
+        </ul>
+    </ng-template>
+
+    @if (config && goingBackTo) {
+    <app-config-put-dialog
+        [config]="config"
+        [change]="goingBackTo.id"
+        purpose="go-back"
+        [changeLabel]="versionFrom(goingBackTo.at)"
+        [shown]="shown"
+        (closed)="wentBack()"
+    ></app-config-put-dialog>
+    }
+
+    <!-- A native dialog: the browser keeps focus inside it, closes it on Escape and puts
+         focus back afterwards. Close comes first so that it gets focus. -->
+    <dialog #downloadDialog class="gs-dialog" aria-labelledby="ch-download-title">
+        <h2 id="ch-download-title" class="panel-title">Download this version?</h2>
+        <p class="gs-text">
+            The file holds the server’s passwords and webhooks as they were then. Keep it to
+            yourself, and delete it when you are done with it.
+        </p>
+        @if (downloadProblem) {
+        <hf-notice class="ch-notice" variant="warn" [body]="downloadProblem"></hf-notice>
+        }
+        <div class="gs-dialog-actions ch-dialog-actions">
+            <button type="button" class="btn btn-ghost" (click)="downloadDialog.close()">
+                Close
+            </button>
+            @if (opened?.detail; as detail) { @for (name of downloadable(detail); track name) {
+            <button
+                type="button"
+                class="btn btn-secondary"
+                [attr.aria-disabled]="downloading || null"
+                (click)="download(opened!.change, name)"
+            >
+                Download {{ name }}
+            </button>
+            } }
+        </div>
+    </dialog>
+</hf-app-shell>

@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiAuditEntry, PaginatedResponse, mapAuditLog } from '../models/api.model';
 import { AuditLog } from '../models/audit-log.model';
+import { pathPart } from './path-part';
 
 /** Filters accepted by GET /audit and GET /audit/export (all optional). */
 export interface AuditFilters {
@@ -29,7 +30,7 @@ export class AuditService {
     }
 
     getById(id: string): Observable<AuditLog> {
-        return this.http.get<ApiAuditEntry>(`${this.base}/${id}`).pipe(map(mapAuditLog));
+        return this.http.get<ApiAuditEntry>(`${this.base}/${pathPart(id)}`).pipe(map(mapAuditLog));
     }
 
     getBySeverity(severity: AuditLog['severity']): Observable<AuditLog[]> {

@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import { ApiGalleryItem, PaginatedResponse, mapGalleryItem } from '../models/api.model';
 import { GalleryItem } from '../models/gallery.model';
 import { PublicMember } from '../models/public-member.model';
+import { pathPart } from './path-part';
 
 /** One page of the public roster. */
 export interface PublicRosterPage {
@@ -122,7 +123,7 @@ export class PublicMembersService {
      */
     getProfile(handle: string): Observable<PublicMember> {
         const headers = this.cacheHeaders();
-        return this.http.get<PublicMember>(`${this.base}/${encodeURIComponent(handle)}`, {
+        return this.http.get<PublicMember>(`${this.base}/${pathPart(handle)}`, {
             headers,
         });
     }
@@ -131,10 +132,10 @@ export class PublicMembersService {
     getGallery(handle: string, limit = 12): Observable<GalleryItem[]> {
         const headers = this.cacheHeaders();
         return this.http
-            .get<PaginatedResponse<ApiGalleryItem>>(
-                `${this.base}/${encodeURIComponent(handle)}/gallery`,
-                { params: new HttpParams().set('limit', String(limit)), headers },
-            )
+            .get<PaginatedResponse<ApiGalleryItem>>(`${this.base}/${pathPart(handle)}/gallery`, {
+                params: new HttpParams().set('limit', String(limit)),
+                headers,
+            })
             .pipe(map((res) => res.data.map(mapGalleryItem)));
     }
 }

@@ -9,6 +9,7 @@ import {
     RegimentPresentation,
 } from '../models/api.model';
 import { MemberRole } from '../models/member.model';
+import { pathPart } from './path-part';
 
 /**
  * The regiment control-panel projection (GET /settings): the editable profile
@@ -150,7 +151,9 @@ export class SettingsService {
         slug: RegimentDocumentSlug,
         body: string | null,
     ): Observable<ApiAdminRegimentDocument> {
-        return this.http.put<ApiAdminRegimentDocument>(`${this.base}/documents/${slug}`, { body });
+        return this.http.put<ApiAdminRegimentDocument>(`${this.base}/documents/${pathPart(slug)}`, {
+            body,
+        });
     }
 
     /**

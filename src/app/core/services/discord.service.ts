@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { PaginatedResponse } from '../models/api.model';
+import { pathPart } from './path-part';
 
 /** Bot gateway connection lifecycle (mirrors the backend BotConnectionStatus). */
 export type BotConnectionStatus = 'idle' | 'checking' | 'connected' | 'error';
@@ -237,7 +238,7 @@ export class DiscordService {
      * survive an API restart and every polling tab sees the same numbers.
      */
     getRelinkProgress(batchId: string): Observable<RoleRelinkProgress> {
-        return this.http.get<RoleRelinkProgress>(`${this.base}/relink/${batchId}`);
+        return this.http.get<RoleRelinkProgress>(`${this.base}/relink/${pathPart(batchId)}`);
     }
 
     /**
@@ -245,7 +246,10 @@ export class DiscordService {
      * and the run reports as `partial` (or `cancelled` if nothing had landed yet).
      */
     cancelRelink(batchId: string): Observable<RoleRelinkProgress> {
-        return this.http.post<RoleRelinkProgress>(`${this.base}/relink/${batchId}/cancel`, {});
+        return this.http.post<RoleRelinkProgress>(
+            `${this.base}/relink/${pathPart(batchId)}/cancel`,
+            {},
+        );
     }
 
     /** Recent bot operations (first page; the backend caps `limit` at 100). */
@@ -256,7 +260,7 @@ export class DiscordService {
     }
 
     resolveOperation(id: string): Observable<BotOperation> {
-        return this.http.post<BotOperation>(`${this.base}/operations/${id}/resolve`, {});
+        return this.http.post<BotOperation>(`${this.base}/operations/${pathPart(id)}/resolve`, {});
     }
 
     /** Bind (or rebind) the regiment to a Discord guild. */

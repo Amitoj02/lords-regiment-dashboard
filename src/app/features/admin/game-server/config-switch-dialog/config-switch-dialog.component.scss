@@ -1,0 +1,15 @@
+@use '../dialog';
+
+.switch-dialog {
+    width: min(480px, calc(100vw - 32px));
+
+    .gs-text {
+        margin-bottom: 8px;
+    }
+}
+
+@media (max-width: 480px) {
+    .switch-dialog .gs-dialog-actions {
+        flex-direction: column;
+    }
+}

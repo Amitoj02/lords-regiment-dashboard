@@ -1,0 +1,174 @@
+<!-- While it runs, Escape must not hide how it ends. A second Escape gets past
+     `cancel` in Chrome, `closedby` stops that one too. -->
+<dialog
+    #dialog
+    class="gs-dialog put-dialog"
+    aria-labelledby="put-dialog-title"
+    [attr.closedby]="phase === 'running' ? 'none' : null"
+    (cancel)="onCancel($event)"
+    (close)="onClose()"
+>
+    <h2 #heading id="put-dialog-title" class="panel-title" tabindex="-1">{{ title }}</h2>
+
+    @if (phase === 'asking') { @if (hasMoved) {
+    <hf-notice class="put-notice" variant="err" role="alert">
+        The server’s version changed since you opened this page, so nothing was sent. @if (purpose
+        === 'put') { Close this and go through the review again. It compares with the new version
+        then. } @else { Close this and look at the newest entries of the history first. }
+    </hf-notice>
+    } @else { @if (refusal) {
+    <hf-notice class="put-notice" variant="err" role="alert" [body]="refusal"></hf-notice>
+    } @for (group of groups; track group.sentence; let index = $index) {
+    <p class="gs-text">{{ group.sentence }}</p>
+    <ul class="put-files">
+        @for (file of group.files; track file.name) {
+        <li>
+            @if (isOptional(file)) {
+            <label class="put-tick">
+                <input
+                    type="checkbox"
+                    [checked]="isChosen(file)"
+                    (change)="toggle(file)"
+                    [attr.aria-describedby]="'put-file-' + index + '-' + $index"
+                />
+                <span class="put-name">{{ file.name }}</span>
+            </label>
+            } @else {
+            <span class="put-name">{{ file.name }}</span>
+            }
+            <div [id]="'put-file-' + index + '-' + $index" class="put-more">
+                {{ linesOf(file) }}. @if (file.readBy.length) { {{ readersOf(file.readBy) }} } @if
+                (file.changedElsewhereSince) { Another config changed it since then. }
+            </div>
+        </li>
+        }
+    </ul>
+    } @if (plan; as plan) { @if (!files.length) {
+    <p class="gs-text" role="status">The server already has exactly this version.</p>
+    } @else { @if (purpose === 'go-back' && config.onServer) {
+    <p class="gs-text">Passwords and webhooks keep today’s values.</p>
+    } @if (plan.secrets.length) {
+    <p class="gs-text">Passwords and webhooks:</p>
+    <ul class="put-list">
+        @for (secret of plan.secrets; track $index) {
+        <li>{{ secretName(secret.name) }} {{ secretEffects[secret.effect] }}</li>
+        }
+    </ul>
+    } } @if (secretsToChoose.length) {
+    <p class="gs-text">The server has no value to use for these today. What should happen?</p>
+    @for (name of secretsToChoose; track name) {
+    <fieldset class="put-choice">
+        <legend>{{ secretName(name) }}</legend>
+        <label>
+            <input
+                type="radio"
+                [name]="'put-' + name"
+                [checked]="choices[name] === 'old'"
+                (change)="choose(name, 'old')"
+            />
+            {{ isNewCopy ? 'Use the one from when the copy was made' : 'Use the one from back then'
+            }}
+        </label>
+        <label>
+            <input
+                type="radio"
+                [name]="'put-' + name"
+                [checked]="choices[name] === 'off'"
+                (change)="choose(name, 'off')"
+            />
+            {{ isNewCopy ? 'Switch it off' : 'Leave it switched off' }}
+        </label>
+    </fieldset>
+    } } @if (files.length) { @if (plan.problems.length) {
+    <hf-notice class="put-notice" variant="err" title="This has to be fixed first">
+        <ul class="put-sentences">
+            @for (sentence of plan.problems; track $index) {
+            <li>{{ sentence }}</li>
+            }
+        </ul>
+    </hf-notice>
+    } @else {
+    <p class="gs-text">{{ whenItCounts }}</p>
+    } @if (plan.warnings.length) {
+    <hf-notice class="put-notice" variant="warn" role="alert" title="Read this first">
+        <ul class="put-sentences">
+            @for (sentence of plan.warnings; track $index) {
+            <li>{{ sentence }}</li>
+            }
+        </ul>
+    </hf-notice>
+    } } } @else if (problem) {
+    <hf-notice class="put-notice" variant="err" role="alert" [body]="problem"></hf-notice>
+    } @else {
+    <p class="gs-text" role="status">Looking at what would change…</p>
+    } @if (plan && files.length && !plan.problems.length && obstacle) {
+    <p id="put-obstacle" class="gs-text">{{ obstacle }}</p>
+    } }
+
+    <div class="gs-dialog-actions">
+        <button type="button" class="btn btn-ghost" (click)="close()">
+            {{ hasMoved || (plan && !files.length) ? 'Close' : 'Cancel' }}
+        </button>
+        @if (problem) {
+        <button type="button" class="btn btn-secondary" (click)="look()">Try again</button>
+        } @else if (files.length && !hasMoved) {
+        <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="!canPut"
+            [attr.aria-disabled]="isPlanning || null"
+            [attr.aria-describedby]="plan && obstacle ? 'put-obstacle' : null"
+            (click)="put()"
+        >
+            Put on the server
+        </button>
+        }
+    </div>
+    }
+
+    <div role="status">
+        @if (phase === 'running') {
+        <p class="gs-text put-running">Putting it on the server. This can take a minute.</p>
+        } @else if (result) {
+        <hf-notice
+            class="put-notice"
+            [variant]="arrived ? 'ok' : result.outcome === 'unknown' ? 'warn' : 'err'"
+            [body]="outcome"
+        ></hf-notice>
+        }
+    </div>
+
+    @if (result) { @if (!arrived && result.files.length > 1) {
+    <ul class="put-list">
+        @for (file of result.files; track file.name) {
+        <li><span class="put-name">{{ file.name }}</span>: {{ fileStates[file.state] }}</li>
+        }
+    </ul>
+    } @if (canRestart) {
+    <p class="gs-text" role="status">
+        @if (restart === 'sent') { The server restarts now. } @else { A restart disconnects everyone
+        who is playing. }
+    </p>
+    } @if (restartProblem) {
+    <hf-notice class="put-notice" variant="err" role="alert" [body]="restartProblem"></hf-notice>
+    }
+
+    <div class="gs-dialog-actions">
+        <button type="button" class="btn btn-ghost" (click)="close()">Close</button>
+        @if (canRestart && restart !== 'sent') {
+        <button
+            type="button"
+            class="btn btn-secondary"
+            [attr.aria-disabled]="restart === 'sending' || null"
+            (click)="restartNow()"
+        >
+            Restart now
+        </button>
+        } @if (result.outcome === 'unknown') {
+        <a class="btn btn-secondary" routerLink="/app/game-server">Go to Game Server</a>
+        } @else if (!arrived) {
+        <button type="button" class="btn btn-secondary" (click)="tryAgain()">Try again</button>
+        }
+    </div>
+    }
+</dialog>

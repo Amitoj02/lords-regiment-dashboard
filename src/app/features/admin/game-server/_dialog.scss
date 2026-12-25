@@ -1,0 +1,45 @@
+// The native dialogs of the Game Server page. Each component that has one loads this.
+.gs-text {
+    margin: 0 0 14px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--t-300);
+
+    &:last-child {
+        margin-bottom: 0;
+    }
+
+    strong {
+        color: var(--t-100);
+        font-weight: 600;
+    }
+}
+
+.gs-dialog {
+    width: min(440px, calc(100vw - 32px));
+    margin: auto;
+    padding: 20px;
+    background: var(--ink-800);
+    color: var(--t-200);
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-3);
+    box-shadow: var(--shadow-2);
+
+    &::backdrop {
+        background: rgba(11, 14, 20, 0.6);
+        backdrop-filter: blur(2px);
+    }
+
+    .panel-title {
+        margin: 0 0 8px;
+        overflow-wrap: anywhere;
+    }
+}
+
+.gs-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 18px;
+}

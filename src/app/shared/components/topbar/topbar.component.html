@@ -2,7 +2,6 @@
     <!-- Mobile hamburger — opens the sidebar drawer -->
     <button type="button" class="topbar-burger" (click)="menu.emit()" aria-label="Open menu">
         <svg
-            xmlns="http://www.w3.org/2000/svg"
             width="20"
             height="20"
             viewBox="0 0 24 24"
@@ -28,7 +27,7 @@
 
     <!-- Breadcrumbs -->
     <nav class="crumbs" aria-label="Breadcrumb">
-        @for (crumb of crumbPairs; track crumb; let first = $first) { @if (!first) {
+        @for (crumb of crumbPairs; track $index; let first = $first) { @if (!first) {
         <span class="sep" aria-hidden="true">/</span>
         }
         <span [class.here]="crumb.isLast">{{ crumb.label }}</span>
@@ -42,7 +41,6 @@
          cost a redirect hop on every click. -->
     <a routerLink="/home" class="btn btn-ghost btn-sm topbar-home">
         <svg
-            xmlns="http://www.w3.org/2000/svg"
             width="15"
             height="15"
             viewBox="0 0 24 24"

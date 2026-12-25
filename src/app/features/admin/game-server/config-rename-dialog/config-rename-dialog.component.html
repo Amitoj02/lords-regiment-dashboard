@@ -1,0 +1,40 @@
+<dialog
+    #dialog
+    class="gs-dialog"
+    aria-labelledby="gs-rename-title"
+    [attr.closedby]="saving ? 'none' : null"
+    (cancel)="onCancel($event)"
+>
+    <h2 id="gs-rename-title" class="panel-title">Rename {{ config?.title }}</h2>
+    <p class="gs-text">Only the title changes. The file is still called {{ config?.file }}.</p>
+
+    <!-- `ngNoForm`, and `maxlength` as an attribute: Angular's own form and length directives
+         would add 3 kB to the first load of every page. -->
+    <form ngNoForm (submit)="rename(); $event.preventDefault()">
+        <label class="field-label" for="gs-rename-name">Title</label>
+        <input
+            id="gs-rename-name"
+            class="hf-input"
+            autocomplete="off"
+            [attr.maxlength]="80"
+            aria-required="true"
+            [(ngModel)]="title"
+        />
+        @if (problem) {
+        <p class="field-error" role="alert">{{ problem }}</p>
+        }
+        <div class="gs-dialog-actions">
+            <button type="button" class="btn btn-ghost" [disabled]="saving" (click)="close()">
+                Cancel
+            </button>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                [disabled]="!title.trim()"
+                [attr.aria-disabled]="saving || null"
+            >
+                Rename
+            </button>
+        </div>
+    </form>
+</dialog>

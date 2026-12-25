@@ -44,6 +44,11 @@
                 "glob": "**/*",
                 "input": "src/assets",
                 "output": "assets"
+              },
+              {
+                "glob": "{THIRD_PARTY_NOTICES.md,dist/style.css,dist/fonts/**}",
+                "input": "node_modules/holdfast-config-builder",
+                "output": "holdfast-config-builder"
               }
             ],
             "styles": ["src/styles.scss"],
@@ -125,6 +130,11 @@
                 "glob": "**/*",
                 "input": "src/assets",
                 "output": "assets"
+              },
+              {
+                "glob": "{THIRD_PARTY_NOTICES.md,dist/style.css,dist/fonts/**}",
+                "input": "node_modules/holdfast-config-builder",
+                "output": "holdfast-config-builder"
               }
             ],
             "styles": ["src/styles.scss"],

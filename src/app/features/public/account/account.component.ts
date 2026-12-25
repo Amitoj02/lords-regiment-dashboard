@@ -24,6 +24,7 @@ import { MembersService } from '../../../core/services/members.service';
 import { SeoService } from '../../../core/services/seo.service';
 import { DEFAULT_STORAGE_POLICY, StorageService } from '../../../core/services/storage.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { pathPart } from '../../../core/services/path-part';
 
 /** Why the API refused a handle (mirrors the backend `UsernameRejection`). */
 export type UsernameRejection =
@@ -671,7 +672,10 @@ export class AccountComponent implements OnInit {
     /** PATCH /members/:id — see the class comment for why this is not in a service. */
     private patchSelf(body: Record<string, unknown>): Observable<Member> {
         return this.http
-            .patch<ApiMember>(`${environment.apiBaseUrl}/members/${this.member?.id}`, body)
+            .patch<ApiMember>(
+                `${environment.apiBaseUrl}/members/${pathPart(this.member?.id ?? '')}`,
+                body,
+            )
             .pipe(map(mapMember));
     }
 

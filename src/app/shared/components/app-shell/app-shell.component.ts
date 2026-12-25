@@ -27,6 +27,13 @@ export class AppShellComponent {
     @Input() activeRoute = '';
     @Input() crumbs: string[] = [];
     @Input() title = '';
+    /**
+     * For a page that is a tool of its own rather than a document: it gets the whole
+     * area between the top bar and the phone's bottom bar, without gutters, a maximum
+     * width or the legal links, and scrolls inside itself. The content becomes a
+     * flex column of that height.
+     */
+    @Input() fill = false;
 
     /** Reactive auth state — the shell updates when the user logs in or out. */
     readonly currentUser = this.auth.currentUser;

@@ -1,0 +1,184 @@
+<section class="panel cfg" aria-labelledby="cfg-title">
+    <div class="panel-header cfg-header">
+        <h2 #heading id="cfg-title" class="panel-title" tabindex="-1">Configuration</h2>
+        @if (list) {
+        <div class="cfg-compared">
+            <span role="status">{{ comparedLine }}</span>
+            <button
+                type="button"
+                class="btn btn-muted btn-sm"
+                [attr.aria-disabled]="looking || null"
+                (click)="look()"
+            >
+                Check again
+            </button>
+        </div>
+        }
+    </div>
+
+    @if (!list) {
+    <div class="cfg-lines">
+        @if (loadProblem) {
+        <p role="alert">The configs could not be loaded. {{ loadProblem }}</p>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="load()">Try again</button>
+        } @else {
+        <p>Loading the configs…</p>
+        }
+    </div>
+    } @else {
+    <div class="cfg-lines">
+        @if (serverProblem) {
+        <hf-notice variant="warn">
+            {{ serverProblem }} @if (!unreachable) { You can still edit and save drafts. }
+        </hf-notice>
+        } @if (list.busy; as busy) {
+        <hf-notice variant="warn">{{ openChangeLineOf(busy) }}</hf-notice>
+        } @if (switchLock) {
+        <p>{{ switchLock }}</p>
+        } @if (!list.configs.length && !looking) {
+        <p>
+            {{ list.seenAt ? 'There are no configs on the server.' : 'The dashboard hasn’t read the
+            server’s configs yet.' }}
+        </p>
+        } @if (wayBack; as config) {
+        <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            [disabled]="!!list.busy"
+            (click)="switchDialog.open(config)"
+        >
+            Switch back to {{ config.title }}
+        </button>
+        }
+    </div>
+
+    <ul class="cfg-list">
+        @for (config of rows; track config.id) {
+        <li class="cfg-row">
+            <div class="cfg-about">
+                <div class="cfg-name">
+                    <h3 class="cfg-title">{{ config.title }}</h3>
+                    @for (badge of badgesOf(config, startsNext(config)); track badge.text) {
+                    <span class="badge" [class]="badge.variant" [title]="badge.title ?? ''"
+                        >{{ badge.text }}</span
+                    >
+                    }
+                </div>
+                <div class="cfg-file mono">{{ config.file }}</div>
+                @if (lastChangeOf(config); as lastChange) {
+                <div class="cfg-line">{{ lastChange }}</div>
+                } @if (draftLineOf(config); as draftLine) {
+                <div class="cfg-draft">
+                    <span class="cfg-line">{{ draftLine }}</span>
+                    @if (config.changedAt) {
+                    <button
+                        type="button"
+                        class="btn btn-muted btn-sm"
+                        [attr.aria-label]="'Delete draft of ' + config.title"
+                        (click)="deleteDraftDialog.open(config)"
+                    >
+                        Delete draft
+                    </button>
+                    }
+                </div>
+                } @if (obstacleOf(config, list); as obstacle) {
+                <div class="cfg-line" [id]="'cfg-obstacle-' + config.id">{{ obstacle }}</div>
+                }
+            </div>
+
+            <div class="cfg-actions" role="group" [attr.aria-label]="config.title">
+                @if (canSwitch && !startsNext(config) && !config.archived) {
+                <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    [disabled]="!!list.busy || !!obstacleOf(config, list)"
+                    [attr.aria-describedby]="
+                        obstacleOf(config, list) ? 'cfg-obstacle-' + config.id : null
+                    "
+                    (click)="switchDialog.open(config)"
+                >
+                    Switch to this
+                </button>
+                }
+                <a
+                    class="btn btn-ghost btn-sm"
+                    [routerLink]="['/app/game-server/configs', config.id]"
+                    >Edit</a
+                >
+                <a
+                    class="btn btn-ghost btn-sm"
+                    [routerLink]="['/app/game-server/configs', config.id, 'history']"
+                    >History</a
+                >
+                <span class="cfg-more">
+                    <button
+                        type="button"
+                        class="btn btn-muted btn-sm"
+                        (click)="newDialog.open('Copy ' + config.title, config)"
+                    >
+                        Copy
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-muted btn-sm"
+                        (click)="renameDialog.open(config)"
+                    >
+                        Rename
+                    </button>
+                    @if (config.archived || !startsNext(config)) {
+                    <button
+                        type="button"
+                        class="btn btn-muted btn-sm"
+                        [attr.aria-disabled]="archiving === config.id || null"
+                        (click)="setArchived(config, !config.archived)"
+                    >
+                        {{ config.archived ? 'Bring back' : 'Archive' }}
+                    </button>
+                    }
+                </span>
+            </div>
+        </li>
+        }
+    </ul>
+
+    @if (list.configs.length) {
+    <div class="cfg-foot">
+        <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            (click)="newDialog.open('New config', list.configs[0])"
+        >
+            New config
+        </button>
+        @if (hasArchived) {
+        <button
+            #archivedToggle
+            type="button"
+            class="btn btn-muted btn-sm"
+            (click)="showArchived = !showArchived"
+        >
+            {{ showArchived ? 'Hide archived' : 'Show archived' }}
+        </button>
+        }
+    </div>
+    }
+
+    <app-config-switch-dialog
+        #switchDialog
+        [list]="list"
+        [power]="power"
+        (switched)="onSwitched($event)"
+        (powerNow)="powerNow.emit($event)"
+        (outOfDate)="keepLooking()"
+        (refused)="refresh()"
+        (closed)="onDialogClosed()"
+    ></app-config-switch-dialog>
+    <app-config-new-dialog #newDialog [configs]="list.configs"></app-config-new-dialog>
+    <app-config-rename-dialog #renameDialog (renamed)="refresh()"></app-config-rename-dialog>
+    <app-config-delete-draft-dialog
+        #deleteDraftDialog
+        (outdated)="refresh()"
+        (closed)="onDialogClosed()"
+    ></app-config-delete-draft-dialog>
+    }
+</section>

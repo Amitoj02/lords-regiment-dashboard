@@ -36,6 +36,16 @@ describe('unsavedChangesGuard', () => {
         expect(confirmSpy).toHaveBeenCalledWith(UNSAVED_CHANGES_PROMPT);
     });
 
+    it('asks in the words of the component when it has its own', () => {
+        const confirmSpy = spyOn(window, 'confirm');
+        run({ hasUnsavedChanges: () => true, leavingPrompt: () => 'It still runs. Leave anyway?' });
+        run({ hasUnsavedChanges: () => true, leavingPrompt: () => null });
+        expect(confirmSpy.calls.allArgs()).toEqual([
+            ['It still runs. Leave anyway?'],
+            [UNSAVED_CHANGES_PROMPT],
+        ]);
+    });
+
     it('never blocks a component that does not implement the interface', () => {
         const confirmSpy = spyOn(window, 'confirm');
         expect(run({})).toBeTrue();

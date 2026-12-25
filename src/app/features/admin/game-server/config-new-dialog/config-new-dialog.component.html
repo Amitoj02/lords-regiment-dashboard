@@ -1,0 +1,64 @@
+<dialog
+    #dialog
+    class="gs-dialog"
+    aria-labelledby="gs-new-title"
+    [attr.closedby]="saving ? 'none' : null"
+    (cancel)="onCancel($event)"
+>
+    <h2 id="gs-new-title" class="panel-title">{{ heading }}</h2>
+    <p class="gs-text">It starts as a draft. The server stays as it is.</p>
+
+    <!-- `ngNoForm`, and `maxlength` as an attribute: Angular's own form and length directives
+         would add 3 kB to the first load of every page. -->
+    <form ngNoForm (submit)="create(); $event.preventDefault()">
+        <label class="field-label" for="gs-new-name">Title</label>
+        <input
+            id="gs-new-name"
+            class="hf-input"
+            autocomplete="off"
+            [attr.maxlength]="80"
+            aria-required="true"
+            [ngModel]="title"
+            (ngModelChange)="onTitle($event)"
+        />
+
+        <label class="field-label" for="gs-new-file">File name</label>
+        <input
+            id="gs-new-file"
+            class="hf-input mono"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-required="true"
+            aria-describedby="gs-new-file-problem"
+            [attr.aria-invalid]="!!fileProblem"
+            [ngModel]="file"
+            (ngModelChange)="onFile($event)"
+        />
+        <p id="gs-new-file-problem" class="field-error" aria-live="polite">{{ fileProblem }}</p>
+
+        <label class="field-label" for="gs-new-source">Start from</label>
+        <select id="gs-new-source" class="hf-select" [(ngModel)]="copyOf">
+            @for (config of sources; track config.id) {
+            <option [value]="config.id">{{ config.title }} ({{ config.file }})</option>
+            }
+        </select>
+
+        @if (problem) {
+        <p class="field-error" role="alert">{{ problem }}</p>
+        }
+        <div class="gs-dialog-actions">
+            <button type="button" class="btn btn-ghost" [disabled]="saving" (click)="close()">
+                Cancel
+            </button>
+            <button
+                type="submit"
+                class="btn btn-primary"
+                [disabled]="!complete"
+                [attr.aria-disabled]="saving || null"
+            >
+                Create and edit
+            </button>
+        </div>
+    </form>
+</dialog>

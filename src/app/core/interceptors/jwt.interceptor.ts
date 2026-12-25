@@ -7,8 +7,8 @@ import { AuthService } from '../services/auth.service';
 
 /**
  * Attaches the session JWT (as a Bearer token) to same-origin `/api` requests,
- * and drops the session on a 401. The backend also sets an httpOnly cookie, but
- * the bearer header keeps the SPA working if cookies are unavailable.
+ * and drops the session on a 401. The backend takes the token from this header
+ * only, never from a cookie.
  */
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
     const auth = inject(AuthService);

@@ -125,7 +125,9 @@
         width: 100%;
     }
 
-    &:disabled {
+    // aria-disabled: off for a moment only, so it keeps the keyboard focus.
+    &:disabled,
+    &[aria-disabled='true'] {
         opacity: 0.5;
         cursor: not-allowed;
     }

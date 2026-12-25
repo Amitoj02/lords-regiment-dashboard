@@ -50,7 +50,7 @@ The two checkouts are expected to sit side by side (`../lords-dashboard-backend`
 
 Someone who wants in signs in with Discord and files an enlistment application. An officer works the review queue and approves them onto the roster at the entry rank. From then on they RSVP to the week's line battles and drills, get the server password revealed once they have committed to turning up, collect medals, post clips and screenshots to a moderated gallery, and watch their own service record fill in behind them. Everything an officer does _to_ somebody else lands in an audit ledger, and every member can export or delete their own data without asking anyone.
 
-Four areas, each a lazy-loaded feature module with its own route table.
+Four areas. The member screens have moved to the public site (`/roster`, `/me`, `/events`, `/gallery`, `/account`) and the admin screens from `/app/admin/*` to `/app/*`; the older addresses in these tables redirect there.
 
 | Area                       | Who sees it                 | What lives there                                                         |
 | -------------------------- | --------------------------- | ------------------------------------------------------------------------ |
@@ -113,7 +113,9 @@ Four areas, each a lazy-loaded feature module with its own route table.
 | `/app/admin/audit`        | The audit ledger: search, actor, action and date-range filters, a row-detail modal with a JSON before/after diff, and CSV export                                                                                                                                           |
 | `/app/admin/settings`     | Five sections in two groups — _Regiment_: profile & visibility, Discord & Adjutant, roles & permissions (`manage_settings`); _Public pages_: landing & sign-in, legal documents (`manage_regiment_details`). Entry is `settingsAccessGuard`; exit is `unsavedChangesGuard` |
 | `/app/admin/bot`          | Connection snapshot, verify-connection, full role resync, recent bot operations with a resolve action. Reached from Settings; intentionally absent from the sidebar                                                                                                        |
-| `/app/game-server`        | The Holdfast server: live state and usage, start / restart / stop, reinstall, and the slot for the config editor. Each needs its own `*_game_server` capability and any one opens the page. Entry is `gameServerGuard`                                                     |
+| `/app/game-server`        | The Holdfast server: live state and usage, start / restart / stop, reinstall, and the list of its configs. Each needs its own `*_game_server` capability and any one opens the page. Entry is `gameServerGuard`                                                            |
+| `…/configs/:id`           | The visual editor for one config. Entry is `configureGameServerGuard`: only `configure_game_server` opens it, because the files hold passwords. Exit is `unsavedChangesGuard`                                                                                              |
+| `…/configs/:id/history`   | What happened to one config, with every earlier version to compare with or go back to. Same guard                                                                                                                                                                          |
 
 </details>
 
@@ -215,36 +217,37 @@ flowchart LR
 
 Four decisions shape everything else in this repo.
 
-| Decision                                                            | Consequence                                                                                                                                                                                                                                            |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `apiBaseUrl` is the **relative** string `/api` in both environments | The built bundle carries no hostname — one image works behind any domain, there is no CORS, and the Discord OAuth callback is same-site. The SPA **must** be same-origin with the API.                                                                 |
-| **NgModule** architecture, `standalone: false` on every component   | Five lazy-loaded feature modules via `loadChildren`; `SharedModule` re-exports the design system plus `CommonModule` / `RouterModule` / `FormsModule` / `ReactiveFormsModule`.                                                                         |
-| Authorization is **capability-based**, not role-based               | `AuthService.hasCapability()` reads `CurrentUser.capabilities`, computed by the API from its editable role-permissions matrix. Role checks (`isAdmin()`) exist but are the coarse fallback.                                                            |
-| **No UI kit, no runtime helpers**                                   | Runtime dependencies are exactly `@angular/*`, `bootstrap`, `bootstrap-icons`, `rxjs`, `tslib` and `zone.js`. The Markdown renderer, media-embed resolver, toasts, avatars and video-poster capture are all in-repo. It is a posture, not an accident. |
+| Decision                                                            | Consequence                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apiBaseUrl` is the **relative** string `/api` in both environments | The built bundle carries no hostname — one image works behind any domain, there is no CORS, and the Discord OAuth callback is same-site. The SPA **must** be same-origin with the API.                                                                                                                                                                                           |
+| **NgModule** architecture, `standalone: false` on every component   | Five lazy-loaded feature modules via `loadChildren`; `SharedModule` re-exports the design system plus `CommonModule` / `RouterModule` / `FormsModule` / `ReactiveFormsModule`.                                                                                                                                                                                                   |
+| Authorization is **capability-based**, not role-based               | `AuthService.hasCapability()` reads `CurrentUser.capabilities`, computed by the API from its editable role-permissions matrix. Role checks (`isAdmin()`) exist but are the coarse fallback.                                                                                                                                                                                      |
+| **No UI kit, no runtime helpers**                                   | Runtime dependencies are `@angular/*`, `bootstrap`, `bootstrap-icons`, `rxjs`, `tslib` and `zone.js`, with one exception: `holdfast-config-builder`, the visual editor for the game server's configs, which only the config pages load. The Markdown renderer, media-embed resolver, toasts, avatars and video-poster capture are all in-repo. It is a posture, not an accident. |
 
-**Routing.** Route tables are not all in one file: there is the root table in [`app-routing.module.ts`](./src/app/app-routing.module.ts) plus an inline table in each feature module. Declaration order matters — `guild-required` and `app/admin` are declared _before_ their prefix-matching siblings so the parent route can't swallow them.
+**Routing.** Route tables are not all in one file: there is the root table in [`app-routing.module.ts`](./src/app/app-routing.module.ts) plus an inline table in each feature module, the config editor's included, which is a lazy module of its own inside the staff console. Declaration order matters — `guild-required` and `app` are declared _before_ their prefix-matching siblings so the parent route can't swallow them.
 
-**Guards are functions, not classes.** Nine `CanActivateFn` in [`src/app/core/guards/`](./src/app/core/guards) plus one `CanDeactivateFn` alongside the settings screen. `settings-access.guard.ts` exports `SETTINGS_CAPABILITIES` and the sidebar imports that same constant, so the link and the route it points at are physically incapable of disagreeing.
+**Guards are functions, not classes.** Ten `CanActivateFn` in [`src/app/core/guards/`](./src/app/core/guards) plus one `CanDeactivateFn` alongside the settings screen. `settings-access.guard.ts` exports `SETTINGS_CAPABILITIES` and the sidebar imports that same constant, so the link and the route it points at are physically incapable of disagreeing.
 
 <details>
 <summary>The guard table</summary>
 
-| Guard                                                               | Gate                                                                            |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `authGuard`                                                         | Signed in, else `/login`                                                        |
-| `adminGuard`                                                        | Role ∈ Owner / Admin / Moderator, else `/app/dashboard`                         |
-| `guildGuard`                                                        | The Discord guild gate — the only async guard (see below)                       |
-| `onboardingGuard`                                                   | Signed in but not yet a member                                                  |
-| `manageEventsGuard` · `submitGalleryGuard` · `moderateGalleryGuard` | One capability each                                                             |
-| `settingsAccessGuard`                                               | Passes on **any** settings capability; exports the constant the sidebar imports |
-| `gameServerGuard`                                                   | Passes on **any** game server capability                                        |
-| `unsavedChangesGuard`                                               | The lone `CanDeactivateFn` — confirms before leaving a dirty settings form      |
+| Guard                                                               | Gate                                                                                                                                                         |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `authGuard`                                                         | Signed in, else `/login`                                                                                                                                     |
+| `staffGuard`                                                        | At least one staff capability, else `/home`                                                                                                                  |
+| `guildGuard`                                                        | The Discord guild gate — the only async guard (see below)                                                                                                    |
+| `onboardingGuard`                                                   | Signed in but not yet a member                                                                                                                               |
+| `manageEventsGuard` · `submitGalleryGuard` · `moderateGalleryGuard` | One capability each                                                                                                                                          |
+| `settingsAccessGuard`                                               | Passes on **any** settings capability; exports the constant the sidebar imports                                                                              |
+| `gameServerGuard`                                                   | Passes on **any** game server capability                                                                                                                     |
+| `configureGameServerGuard`                                          | `configure_game_server` alone, for the config editor and its history                                                                                         |
+| `unsavedChangesGuard`                                               | The lone `CanDeactivateFn` — confirms before leaving a dirty settings form, a config with unsaved changes, or a change that is on its way to the game server |
 
 </details>
 
-**Guards degrade, they never throw.** `guildGuard` runs against a 2500 ms navigation budget: a slow, failed or degraded check resolves to the verdict already held, so it can neither block anyone nor log them out. Its allowlist (`GATE_ALLOWED_URLS`) is matched by **exact path equality** — `/app/profile` is your own record and stays reachable, while `/app/profile/:id` (somebody else's) stays gated, and `/app/account-deletion` must stay reachable because Discord's developer terms require it. The recheck window is five minutes, the status call times out at eight seconds, concurrent callers share one in-flight request, and `isGuildGated()` compares `guildGateEnabled === true` explicitly so an older payload fails **open** rather than locking people out.
+**Guards degrade, they never throw.** `guildGuard` runs against a 2500 ms navigation budget: a slow, failed or degraded check resolves to the verdict already held, so it can neither block anyone nor log them out. Its allowlist (`GATE_ALLOWED_URLS`) is empty today: your own profile and the account deletion, which Discord's developer terms require to stay reachable, moved to the public site, where this guard doesn't run. The recheck window is five minutes, the status call times out at eight seconds, concurrent callers share one in-flight request, and `isGuildGated()` compares `guildGateEnabled === true` explicitly so an older payload fails **open** rather than locking people out.
 
-**Fourteen root-provided services** in [`src/app/core/services/`](./src/app/core/services) cover every API area; twelve of them talk to the API, and `ToastService` and `VideoPosterService` make no requests at all. There is no stub data left in this app — a remaining `of(...)` is almost always a `catchError` fallback (plus one default storage policy). Nothing here is waiting to be wired up.
+**Eighteen root-provided services** in [`src/app/core/services/`](./src/app/core/services) cover every API area; fifteen of them talk to the API, and `SeoService`, `ToastService` and `VideoPosterService` make no requests at all. There is no stub data left in this app — a remaining `of(...)` is almost always a `catchError` fallback (plus one default storage policy). Nothing here is waiting to be wired up.
 
 **Uploads never touch the API.** `StorageService` fetches a cached policy, asks the API for a presigned PUT, then writes the bytes **straight to object storage** across nine targets (`member-avatar`, `member-banner`, `event-banner`, `medal-image`, `rank-image`, `gallery`, `gallery-poster`, `regiment-hero-banner`, `regiment-login-banner`). Per-target size and MIME caps come from `GET /storage/policy`, cached with `shareReplay(1)` behind a shipped default.
 
@@ -257,34 +260,37 @@ Four decisions shape everything else in this repo.
 src/
 ├── app/
 │   ├── core/                    # singletons — provided in root, imported once
-│   │   ├── guards/              # 9 functional CanActivateFn
+│   │   ├── guards/              # 10 functional CanActivateFn
 │   │   ├── interceptors/        # jwt.interceptor.ts
 │   │   ├── models/              # TS interfaces mirroring API responses
-│   │   ├── services/            # 14 root services (12 of them talk to the API)
+│   │   ├── services/            # 18 root services (15 of them talk to the API)
 │   │   ├── title/               # AppTitleStrategy + PageTitleService
 │   │   └── core.module.ts       # no providers; exists only to throw if imported twice
 │   ├── shared/                  # SharedModule
-│   │   ├── components/          # the 16 hf-* design-system components
-│   │   ├── pipes/               # (empty today)
-│   │   └── services/            # markdown.service.ts, media-embed.service.ts
-│   ├── features/                # 5 lazy-loaded modules, 30 components
-│   │   ├── public/              # landing, events, gallery, login, legal, auth callback
+│   │   ├── components/          # the 18 hf-* design-system components
+│   │   ├── services/            # markdown.service.ts, media-embed.service.ts
+│   │   └── utils/               # format-count.ts, keep-focus.ts
+│   ├── features/                # 5 lazy-loaded modules, 40 components
+│   │   ├── public/              # landing, roster, profile, events, gallery, account, login, legal
 │   │   ├── onboarding/          # enlistment form + application status
 │   │   ├── auth/                # the Discord guild gate
-│   │   ├── member/              # /app/*        — dashboard, roster, profile, events, gallery
-│   │   └── admin/               # /app/admin/*  — applications, ranks, audit, settings, bot
+│   │   └── admin/               # /app/* — applications, events, ranks, audit, settings, bot, game server
+│   │       └── config-editor/   # the config pages, a lazy module of their own
 │   ├── app-routing.module.ts
 │   └── app.module.ts
 ├── styles/                      # design tokens + the global SCSS layer
-├── assets/images/               # crest, wordmark, in-game backdrops
+├── assets/images/               # crest, wordmark, in-game backdrops, pictures of the maps
 └── environments/                # apiBaseUrl — relative '/api' in both
 public/                          # favicons + PWA manifest, copied to the dist root
 design-reference/                # runnable React design canvas — the UI source of truth
 scripts/check-contrast.mjs       # WCAG AA contrast guard, enforced by `npm run lint`
+scripts/check-map-pictures.mjs   # compares the map pictures with their list, enforced the same way
+e2e/                             # the approval test of the config editor
+vendor/                          # the archive of holdfast-config-builder
 nginx.conf                       # what serves the production build
 ```
 
-47 component classes in `src/app` overall: 30 in the feature modules, the 16 shared `hf-*` components, and the root `AppComponent`.
+59 component classes in `src/app` overall: 40 in the feature modules, the 18 shared `hf-*` components, and the root `AppComponent`.
 
 </details>
 
@@ -296,7 +302,7 @@ nginx.conf                       # what serves the production build
 - **Every route sets a document title.** `AppTitleStrategy` writes on _every_ navigation (unlike `DefaultTitleStrategy`) in the format `"<Page> | Lords Regiment"`, and never throws — a throw in `updateTitle` aborts navigation app-wide. Titles live only on leaf routes on purpose: `TitleStrategy` takes the deepest one it finds, so a title on a shell route would silently become the fallback for every child that forgot its own.
 - **Production silences `console.log/debug/info`** in [`main.ts`](./src/main.ts); warnings and errors survive. Bootstraps with `ngZoneEventCoalescing: true`.
 - **`CoreModule` holds no providers at all** — everything is `providedIn: 'root'` or a function. It exists solely to throw if it is imported twice.
-- **Build budgets** (production): the initial bundle warns at 620 kB and errors at 1 MB; any single component stylesheet warns at 6 kB and errors at 8 kB. That is the mechanism that keeps the no-extra-dependencies posture honest.
+- **Build budgets** (production): the initial bundle warns at 620 kB and errors at 1 MB; any single component stylesheet warns at 8 kB and errors at 10 kB. That is the mechanism that keeps the no-extra-dependencies posture honest.
 - [`CLAUDE.md`](./CLAUDE.md) is the long-form architecture reference — richer than this section, and honest about its own stale corners (some routing details predate the current `/app/*` layout).
 
 </details>
@@ -335,9 +341,9 @@ Plus hairlines (`--rule`, `--rule-2`, `--rule-3`), semantics (`--ok` `--warn` `-
 
 The global SCSS layer is composed in a fixed order in [`src/styles.scss`](./src/styles.scss): variables → bootstrap → base → buttons → forms → components → layout → onboarding → **responsive last**, so mobile rules always win. Breakpoints are 820 px (sidebar collapses into an off-canvas drawer, bottom nav appears) and 480 px (the narrow-phone pass) — check visual changes at 390 px and 768 px, not only on desktop.
 
-**Sixteen shared components**, all prefixed `hf-` and all declared and exported by `SharedModule`. Reach for one of these, or an existing global class, before writing new component SCSS:
+**Eighteen shared components**, all prefixed `hf-` and all declared and exported by `SharedModule`. Reach for one of these, or an existing global class, before writing new component SCSS:
 
-`hf-app-shell` · `hf-sidebar` · `hf-topbar` · `hf-bottom-nav` · `hf-avatar` · `hf-badge` · `hf-notice` · `hf-medal` · `hf-rank-icon` · `hf-crest-divider` · `hf-platform-badges` · `hf-event-status` · `hf-stat-tile` · `hf-gallery-card` · `hf-toast` · `hf-coming-soon`
+`hf-app-shell` · `hf-sidebar` · `hf-topbar` · `hf-bottom-nav` · `hf-avatar` · `hf-badge` · `hf-notice` · `hf-medal` · `hf-rank-icon` · `hf-crest-divider` · `hf-platform-badges` · `hf-event-status` · `hf-stat-tile` · `hf-gallery-card` · `hf-social-links` · `hf-admin-action-modal` · `hf-toast` · `hf-coming-soon`
 
 ### Contrast is a lint error, not a review comment
 
@@ -351,19 +357,21 @@ The canonical UI source of truth is [`design-reference/`](./design-reference) �
 
 ## 📜 npm scripts
 
-| Script                  | Command                                           | What it does                                                                                    |
-| ----------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `npm start`             | `ng serve`                                        | Dev server on `:4200`, proxying `/api` → `localhost:3000`                                       |
-| `npm run build`         | `ng build`                                        | Production build (it is the default configuration) into `dist/lords-regiment-dashboard/browser` |
-| `npm run watch`         | `ng build --watch --configuration development`    | Rebuild on change                                                                               |
-| `npm test`              | `ng test`                                         | Karma + Jasmine in watch mode                                                                   |
-| `npm run test:ci`       | `ng test --watch=false --browsers=ChromeHeadless` | One headless run — what CI executes                                                             |
-| `npm run lint`          | `ng lint && npm run lint:contrast`                | ESLint over `*.ts` / `*.html`, then the contrast guard                                          |
-| `npm run lint:fix`      | `ng lint --fix`                                   | Lint with auto-fix                                                                              |
-| `npm run lint:contrast` | `node scripts/check-contrast.mjs`                 | The WCAG AA guard on its own                                                                    |
-| `npm run format`        | `prettier --write .`                              | Format the repo                                                                                 |
-| `npm run format:check`  | `prettier --check .`                              | Verify formatting — CI fails on a diff                                                          |
-| `npm run ng`            | `ng`                                              | The Angular CLI passthrough                                                                     |
+| Script                  | Command                                                               | What it does                                                                                     |
+| ----------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `npm start`             | `ng serve`                                                            | Dev server on `:4200`, proxying `/api` → `localhost:3000`                                        |
+| `npm run build`         | `ng build`                                                            | Production build (it is the default configuration) into `dist/lords-regiment-dashboard/browser`  |
+| `npm run watch`         | `ng build --watch --configuration development`                        | Rebuild on change                                                                                |
+| `npm test`              | `ng test`                                                             | Karma + Jasmine in watch mode                                                                    |
+| `npm run test:ci`       | `ng test --watch=false --browsers=ChromeHeadless`                     | One headless run — what CI executes                                                              |
+| `npm run test:approval` | `tsc -p e2e && npm run build && playwright test --config e2e`         | The approval test of the config editor, with the API and a simulated game server. Not part of CI |
+| `npm run lint`          | `ng lint && eslint e2e && npm run lint:contrast && npm run lint:maps` | ESLint, then the contrast guard and the check of the map pictures                                |
+| `npm run lint:fix`      | `ng lint --fix`                                                       | Lint with auto-fix                                                                               |
+| `npm run lint:contrast` | `node scripts/check-contrast.mjs`                                     | The WCAG AA guard on its own                                                                     |
+| `npm run lint:maps`     | `node scripts/check-map-pictures.mjs`                                 | The check of the map pictures on its own                                                         |
+| `npm run format`        | `prettier --write .`                                                  | Format the repo                                                                                  |
+| `npm run format:check`  | `prettier --check .`                                                  | Verify formatting — CI fails on a diff                                                           |
+| `npm run ng`            | `ng`                                                                  | The Angular CLI passthrough                                                                      |
 
 ---
 
@@ -376,9 +384,11 @@ npm run build          # production build — catches budget and AOT failures
 npm run test:ci        # headless unit tests
 ```
 
-Karma and Jasmine, **56 spec files** sitting beside the code they cover — services, guards, models and components. `npm test` watches; `npm run test:ci` is the single headless pass.
+Karma and Jasmine, **79 spec files** sitting beside the code they cover — services, guards, models and components. `npm test` watches; `npm run test:ci` is the single headless pass.
 
-**There is no end-to-end suite in this repository**, so unit specs are the whole safety net here and behavioural changes need one. Write specs that pin the _reason_ a thing exists rather than its current output, and prefer `RouterTestingHarness` for anything routing-shaped: several bugs in this app only appear on the _second_ navigation. Full-stack e2e lives in the backend as Jest + Supertest suites against a real MySQL database; see that repo's [CONTRIBUTING.md](https://github.com/Amitoj02/lords-dashboard-backend/blob/main/CONTRIBUTING.md) for the isolated-database recipe.
+**CI runs no end-to-end suite of this repository**, so unit specs are the whole safety net there and behavioural changes need one. Write specs that pin the _reason_ a thing exists rather than its current output, and prefer `RouterTestingHarness` for anything routing-shaped: several bugs in this app only appear on the _second_ navigation. Full-stack e2e lives in the backend as Jest + Supertest suites against a real MySQL database; see that repo's [CONTRIBUTING.md](https://github.com/Amitoj02/lords-dashboard-backend/blob/main/CONTRIBUTING.md) for the isolated-database recipe.
+
+**The config editor has an approval test**: `npm run test:approval` lets officers prepare an event, put a config on a simulated game server and get in each other's way, in Google Chrome, on a desktop and on a phone. Run it before a new version of `holdfast-config-builder` or a change to the config pages goes live. [CONTRIBUTING.md](./CONTRIBUTING.md#the-approval-test) says what it needs.
 
 **CI** — [`.github/workflows/ci.yml`](./.github/workflows/ci.yml), workflow **CI**, job **Lint, build & test**. Runs on a push to any branch and on pull requests into `main` or `dev`, in the four-step order above. It declares top-level `permissions: contents: read` and references **no secrets at all**, so a fork PR runs the identical gate. The CI Node major deliberately tracks the Dockerfile's base image — testing on a different major than the release build ships is how a runtime regression slips past.
 

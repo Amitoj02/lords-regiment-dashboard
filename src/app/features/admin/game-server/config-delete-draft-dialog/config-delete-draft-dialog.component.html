@@ -1,0 +1,39 @@
+<dialog
+    #dialog
+    class="gs-dialog"
+    aria-labelledby="gs-delete-title"
+    [attr.closedby]="deleting ? 'none' : null"
+    (cancel)="onCancel($event)"
+    (close)="closed.emit()"
+>
+    @if (config; as config) {
+    <h2 id="gs-delete-title" class="panel-title">Delete the draft of {{ config.title }}?</h2>
+
+    @if (tooLate) {
+    <p class="gs-text" role="alert">{{ tooLate }}</p>
+    <div class="gs-dialog-actions">
+        <button type="button" class="btn btn-ghost" (click)="close()">Close</button>
+    </div>
+    } @else {
+    <p class="gs-text">{{ draftLine }}</p>
+    <p class="gs-text">
+        The server stays as it is. The draft stays in the history under Earlier drafts.
+    </p>
+    @if (problem) {
+    <p class="field-error" role="alert">{{ problem }}</p>
+    }
+    <div class="gs-dialog-actions">
+        <button type="button" class="btn btn-ghost" [disabled]="deleting" (click)="close()">
+            Cancel
+        </button>
+        <button
+            type="button"
+            class="btn btn-destructive"
+            [attr.aria-disabled]="deleting || null"
+            (click)="delete()"
+        >
+            Delete draft
+        </button>
+    </div>
+    } }
+</dialog>

@@ -1,5 +1,6 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import {
@@ -7,10 +8,16 @@ import {
     TestRequest,
     provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { ConfigPanelComponent } from './config-panel/config-panel.component';
 import { GameServerComponent } from './game-server.component';
-import { GameServerPowerSignal, GameServerStatus } from '../../../core/models/game-server.model';
+import {
+    GameServerConfigStatus,
+    GameServerPowerSignal,
+    GameServerStatus,
+} from '../../../core/models/game-server.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { StatTileComponent } from '../../../shared/components/stat-tile/stat-tile.component';
 
 const EVERYTHING = ['control_game_server', 'reinstall_game_server', 'configure_game_server'];
 
@@ -47,6 +54,37 @@ function status(overrides: Partial<GameServerStatus> = {}): GameServerStatus {
     };
 }
 
+function config(overrides: Partial<GameServerConfigStatus> = {}): GameServerConfigStatus {
+    return {
+        starts: 'config-main.txt',
+        startsTitle: 'Main',
+        waiting: 'nothing',
+        incomplete: [],
+        ...overrides,
+    };
+}
+
+/** The hosting panel does not answer. */
+const SILENT: Partial<GameServerStatus> = {
+    availability: 'unavailable',
+    problem: 'The game panel is not answering.',
+    state: null,
+    name: null,
+    canReinstall: false,
+};
+
+/** Only what the page asks of the list of configs, which has its own spec. */
+@Component({
+    selector: 'app-config-panel',
+    template: '',
+    standalone: false,
+    providers: [{ provide: ConfigPanelComponent, useExisting: ConfigPanelStub }],
+})
+class ConfigPanelStub {
+    looking = false;
+    readonly keepLooking = jasmine.createSpy('keepLooking');
+}
+
 describe('GameServerComponent (T-0318)', () => {
     /** Runs a test in fake time and ends it by leaving the page, which must leave no timer. */
     function visit(run: () => void): () => void {
@@ -72,7 +110,7 @@ describe('GameServerComponent (T-0318)', () => {
         toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error']);
         TestBed.configureTestingModule({
             imports: [CommonModule],
-            declarations: [GameServerComponent],
+            declarations: [GameServerComponent, ConfigPanelStub, StatTileComponent],
             providers: [
                 provideHttpClient(withXhr()),
                 provideHttpClientTesting(),
@@ -122,6 +160,10 @@ describe('GameServerComponent (T-0318)', () => {
 
     function text(): string {
         return (page().textContent ?? '').replace(/\s+/g, ' ');
+    }
+
+    function configPanel(): Element | null {
+        return page().querySelector('app-config-panel');
     }
 
     function button(label: string): HTMLButtonElement | undefined {
@@ -315,7 +357,7 @@ describe('GameServerComponent (T-0318)', () => {
                 openOn({}, ['control_game_server']);
                 expect(power().length).toBe(3);
                 expect(button('Reinstall server')).toBeUndefined();
-                expect(text()).not.toContain('Configuration');
+                expect(configPanel()).toBeNull();
             }),
         );
 
@@ -325,7 +367,7 @@ describe('GameServerComponent (T-0318)', () => {
                 openOn({}, ['reinstall_game_server']);
                 expect(power()).toEqual([]);
                 expect(button('Reinstall server')).toBeDefined();
-                expect(text()).not.toContain('Configuration');
+                expect(configPanel()).toBeNull();
             }),
         );
 
@@ -335,7 +377,317 @@ describe('GameServerComponent (T-0318)', () => {
                 openOn({}, ['configure_game_server']);
                 expect(power()).toEqual([]);
                 expect(button('Reinstall server')).toBeUndefined();
-                expect(text()).toContain('Configuration');
+                expect(configPanel()).not.toBeNull();
+            }),
+        );
+    });
+
+    describe('the list of configs', () => {
+        it(
+            'is there before the first answer and stays while the hosting panel is silent',
+            visit(() => {
+                open(['configure_game_server']);
+                const panel = configPanel();
+                expect(panel).not.toBeNull();
+
+                http.expectOne('/api/game-server').error(new ProgressEvent('error'));
+                fixture.detectChanges();
+                expect(configPanel()).toBe(panel);
+
+                tick(5_000);
+                answer(SILENT);
+                expect(configPanel()).toBe(panel);
+
+                tick(3_000);
+                answer();
+                expect(configPanel()).toBe(panel);
+            }),
+        );
+
+        function stub(): ConfigPanelStub {
+            return fixture.debugElement.query(By.directive(ConfigPanelStub)).componentInstance;
+        }
+
+        const lost: [string, () => void][] = [
+            ['the hosting panel was silent', () => answer(SILENT)],
+            [
+                'the dashboard did not answer',
+                () => http.expectOne('/api/game-server').error(new ProgressEvent('error')),
+            ],
+        ];
+        for (const [name, lose] of lost) {
+            it(
+                `is compared with the server again, once, after ${name}`,
+                visit(() => {
+                    openOn();
+                    const { keepLooking } = stub();
+                    tick(3_000);
+                    lose();
+                    tick(5_000);
+                    lose();
+                    expect(keepLooking).not.toHaveBeenCalled();
+                    tick(5_000);
+                    answer();
+                    expect(keepLooking).toHaveBeenCalledTimes(1);
+                    tick(3_000);
+                    answer();
+                    expect(keepLooking).toHaveBeenCalledTimes(1);
+                }),
+            );
+        }
+
+        it(
+            'lets a look that is running end first, because it can be from the silence',
+            visit(() => {
+                openOn(SILENT);
+                const panel = stub();
+                panel.looking = true;
+                tick(3_000);
+                answer();
+                expect(panel.keepLooking).not.toHaveBeenCalled();
+                panel.looking = false;
+                tick(3_000);
+                answer();
+                expect(panel.keepLooking).toHaveBeenCalledTimes(1);
+            }),
+        );
+
+        it(
+            'decides by itself whether to look when the page opens',
+            visit(() => {
+                openOn();
+                expect(stub().keepLooking).not.toHaveBeenCalled();
+            }),
+        );
+
+        /** The panel speaks up. */
+        function say(event: string, value?: unknown): void {
+            fixture.debugElement
+                .query(By.css('app-config-panel'))
+                .triggerEventHandler(event, value);
+        }
+
+        it(
+            'says at once what a switch or a look at the files has changed',
+            visit(() => {
+                openOn({ config: config({ startsTitle: 'Main' }) });
+                tick(1_000);
+                say('news');
+                tick(0);
+                answer({ config: config({ startsTitle: 'Training', incomplete: ['a.txt'] }) });
+                expect(text()).toContain('Starts with Training.');
+                press('Restart');
+                expect(openDialog()).not.toBeNull();
+            }),
+        );
+
+        it(
+            'restarts the server at once after a switch, because the dialog has asked already',
+            visit(() => {
+                openOn({ config: config({ incomplete: ['config-main.txt'] }) });
+                say('news');
+                say('powerNow', { signal: 'restart', title: 'Training' });
+                tick(0);
+                expect(openDialog()).toBeNull();
+                http.expectNone('/api/game-server');
+                powerRequest('restart').flush(status());
+            }),
+        );
+
+        for (const [signal, title, sentence] of [
+            ['restart', 'Training', 'The server restarts now with Training.'],
+            ['start', 'Friday 26.12.', 'The server starts now with Friday 26.12.'],
+        ] as const) {
+            it(
+                `says what the server does after a switch, once it took the signal: ${signal}`,
+                visit(() => {
+                    openOn({ state: signal === 'start' ? 'offline' : 'running' });
+                    say('news');
+                    say('powerNow', { signal, title });
+                    const request = powerRequest(signal);
+                    expect(toast.success).not.toHaveBeenCalled();
+                    request.flush(status({ state: 'starting' }));
+                    expect(toast.success).toHaveBeenCalledOnceWith(sentence);
+                }),
+            );
+        }
+
+        it(
+            'claims no restart that the server refused after a switch',
+            visit(() => {
+                openOn();
+                say('news');
+                say('powerNow', { signal: 'restart', title: 'Training' });
+                powerRequest('restart').flush(
+                    { message: 'The game panel is not answering.' },
+                    { status: 503, statusText: 'Service Unavailable' },
+                );
+                expect(toast.success).not.toHaveBeenCalled();
+                expect(toast.error).toHaveBeenCalledOnceWith('The game panel is not answering.');
+                tick(0);
+                answer();
+            }),
+        );
+    });
+
+    describe('what the next start reads', () => {
+        const HELPER = ['control_game_server'];
+
+        const lines: [Partial<GameServerConfigStatus>, GameServerStatus['state'], string][] = [
+            [{}, 'running', 'Starts with Main.'],
+            [{ waiting: 'unknown' }, 'running', 'Starts with Main.'],
+            [{ startsTitle: null }, 'running', 'Starts with config-main.txt.'],
+            [
+                { waiting: 'files' },
+                'running',
+                'Starts with Main. A restart brings in the new version.',
+            ],
+            [
+                { waiting: 'config', startsTitle: 'Training' },
+                'running',
+                'A restart switches it to Training.',
+            ],
+            // Nothing runs that a restart could change.
+            [{ waiting: 'config', startsTitle: 'Training' }, 'offline', 'Starts with Training.'],
+            // A title can bring a period of its own.
+            [{ startsTitle: 'Friday 26.12.' }, 'running', 'Starts with Friday 26.12.'],
+            [
+                { waiting: 'files', startsTitle: 'Friday 26.12.' },
+                'running',
+                'Starts with Friday 26.12. A restart brings in the new version.',
+            ],
+            [
+                { waiting: 'config', startsTitle: 'Friday 26.12.' },
+                'running',
+                'A restart switches it to Friday 26.12.',
+            ],
+        ];
+        for (const [overrides, state, sentence] of lines) {
+            it(
+                `is told to people who only have the power buttons: ${sentence} (${state})`,
+                visit(() => {
+                    openOn({ state, config: config(overrides) }, HELPER);
+                    expect(page().querySelector('.gs-start')?.textContent?.trim()).toBe(sentence);
+                }),
+            );
+        }
+
+        it(
+            'has its place before anybody looked at the files, so nothing moves when it comes',
+            visit(() => {
+                openOn({ config: null }, HELPER);
+                const top = () => page().querySelector('.gs-figures')!.getBoundingClientRect().top;
+                const before = top();
+                tick(3_000);
+                answer({ config: config() });
+                expect(page().querySelector('.gs-start')?.textContent).toBe('Starts with Main.');
+                expect(top()).toBe(before);
+            }),
+        );
+
+        for (const [name, overrides] of [
+            ['an older API', {}],
+            ['a hosting panel that hides the setting', { config: config({ starts: null }) }],
+        ] as [string, Partial<GameServerStatus>][]) {
+            it(
+                `is left out with ${name}`,
+                visit(() => {
+                    openOn(overrides, HELPER);
+                    expect(page().querySelector('.gs-start')).toBeNull();
+                    expect(page().querySelector('hf-notice')).toBeNull();
+                }),
+            );
+        }
+    });
+
+    describe('while something is wrong with the files of the next start', () => {
+        const FAULTY = config({
+            waiting: 'files',
+            incomplete: ['config-main.txt'],
+            missing: ['rotation.txt'],
+            inPart: ['config-main.txt'],
+        });
+
+        function warnings(): (string | undefined)[] {
+            const notices = page().querySelectorAll<Element & { body?: string }>('hf-notice');
+            return [...notices].map(({ body }) => body);
+        }
+
+        it(
+            'warns everyone about each thing, and promises no new version',
+            visit(() => {
+                openOn({ config: FAULTY }, ['reinstall_game_server']);
+                expect(warnings()).toEqual([
+                    'rotation.txt is not on the server. Don’t restart the server before it is back.',
+                    'config-main.txt is incomplete on the server. Don’t restart the server before it is repaired.',
+                    'Only some of the files of the last version arrived: config-main.txt. Don’t restart the server before the others are there too.',
+                ]);
+                expect(text()).not.toContain('new version');
+            }),
+        );
+
+        for (const [label, signal, state] of [
+            ['Start', 'start', 'offline'],
+            ['Restart', 'restart', 'running'],
+        ] as [string, 'start' | 'restart', GameServerStatus['state']][]) {
+            it(
+                `${label} asks first`,
+                visit(() => {
+                    openOn({ state, config: FAULTY });
+                    press(label);
+                    expect(openDialog()?.trim()).toBe(`${label} with an incomplete config?`);
+                    const reasons = page().querySelectorAll('dialog[open] p');
+                    expect([...reasons].map((p) => p.textContent)).toEqual([
+                        'rotation.txt is not on the server. The game would run with only a part of its settings. It is better to have it back first.',
+                        'config-main.txt is incomplete on the server. The game would run with only a part of its settings. It is better to have it repaired first.',
+                        'Only some of the files of the last version arrived: config-main.txt. The game would read new and old files together. It is better to have the others there first.',
+                    ]);
+                    http.expectNone('/api/game-server/power');
+
+                    press(`${label} anyway`);
+                    expect(openDialog()).toBeNull();
+                    powerRequest(signal).flush(status({ state: 'starting' }));
+                }),
+            );
+        }
+
+        for (const fault of [
+            { incomplete: ['config-main.txt'] },
+            { missing: ['config-main.txt'] },
+            { inPart: ['global-settings.txt'] },
+        ] as Partial<GameServerConfigStatus>[]) {
+            it(
+                `one thing is enough to ask first: ${JSON.stringify(fault)}`,
+                visit(() => {
+                    openOn({ config: config(fault) });
+                    press('Restart');
+                    expect(openDialog()).not.toBeNull();
+                }),
+            );
+        }
+
+        it(
+            'never holds back Stop',
+            visit(() => {
+                openOn({ config: FAULTY });
+                press('Stop');
+                expect(openDialog()).toBeNull();
+                powerRequest('stop').flush(status({ state: 'stopping' }));
+            }),
+        );
+
+        it(
+            'stops asking once somebody has repaired everything',
+            visit(() => {
+                openOn({ config: FAULTY });
+                press('Restart');
+                tick(3_000);
+                answer({ config: config({ inPart: ['config-main.txt'] }) });
+                expect(openDialog()).not.toBeNull();
+                tick(3_000);
+                answer({ config: config() });
+                expect(openDialog()).toBeNull();
+                expect(warnings()).toEqual([]);
             }),
         );
     });
@@ -445,17 +797,52 @@ describe('GameServerComponent (T-0318)', () => {
         );
     });
 
+    describe('before the first status is there', () => {
+        /** Where the list of configs begins. */
+        const listTop = () => configPanel()!.getBoundingClientRect().top;
+
+        for (const width of ['350px', '1100px']) {
+            it(
+                `takes as much room as later, so that nothing moves under a finger: ${width}`,
+                visit(() => {
+                    open();
+                    page().style.cssText = `display: block; width: ${width}`;
+                    const before = listTop();
+                    const { height } = page().querySelector('.gs-server')!.getBoundingClientRect();
+                    expect(height).toBeGreaterThan(100);
+                    answer({ config: config(), uptimeMs: 86_399_000 });
+                    expect(text()).toContain('23h 59m 59s');
+                    expect(listTop()).toBe(before);
+                }),
+            );
+        }
+
+        it(
+            'says what is going on, and offers and claims nothing',
+            visit(() => {
+                open();
+                const state = () => page().querySelector('.gs-state')?.textContent?.trim();
+                expect(state()).toBe('Checking on the server…');
+                expect(power()).toEqual(['(Start)', '(Restart)', '(Stop)']);
+                expect(page().querySelector('h2.gs-name')).toBeNull();
+                expect(text()).not.toContain('no limit');
+
+                http.expectOne('/api/game-server').error(new ProgressEvent('error'));
+                fixture.detectChanges();
+                expect(text()).toContain('The status could not be loaded. Trying again…');
+                expect(state()).toBe('Checking on the server…');
+                tick(5_000);
+                answer({ state: 'running' });
+                expect(state()).toBe('Running');
+            }),
+        );
+    });
+
     describe('what it says about the server', () => {
         it(
             'shows the reason, and no controls, when the server cannot be seen',
             visit(() => {
-                openOn({
-                    availability: 'unavailable',
-                    problem: 'The game panel is not answering.',
-                    state: null,
-                    name: null,
-                    canReinstall: false,
-                });
+                openOn(SILENT);
                 const notice = page().querySelector('hf-notice') as Element & { body?: string };
                 expect(notice.body).toBe('The game panel is not answering.');
                 expect(page().querySelectorAll('.page button').length).toBe(0);
@@ -475,7 +862,7 @@ describe('GameServerComponent (T-0318)', () => {
             visit(() => {
                 openOn({ condition: 'reinstall_failed', state: 'running' });
                 expect(page().querySelector('.gs-state')?.textContent?.trim()).toBe('Running');
-                expect(page().querySelector('.gs-interruption')).not.toBeNull();
+                expect(page().querySelector('.gs-notice')).not.toBeNull();
             }),
         );
 

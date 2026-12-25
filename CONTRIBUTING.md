@@ -14,7 +14,7 @@ that will cost you an afternoon if nobody warns you.
 
 |         | Repo                                                                             | Stack                                                      | Dev server                  |
 | ------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------- |
-| **SPA** | `lords-regiment-dashboard` (this one)                                            | Angular 19 (NgModule, `standalone: false`) · Bootstrap 5.3 | `http://localhost:4200`     |
+| **SPA** | `lords-regiment-dashboard` (this one)                                            | Angular 22 (NgModule, `standalone: false`) · Bootstrap 5.3 | `http://localhost:4200`     |
 | **API** | [`lords-dashboard-backend`](https://github.com/Amitoj02/lords-dashboard-backend) | NestJS 11 · TypeORM · MySQL 8.4                            | `http://localhost:3000/api` |
 
 They are expected to sit **side by side**:
@@ -29,10 +29,10 @@ The backend's `docker-compose.yml` builds its `web` service from
 `context: ../lords-regiment-dashboard`, so that layout is load-bearing for local
 Docker runs. (CI and production don't rely on it — both build from GHCR images.)
 
-**This app has no stub data.** All 13 services in `src/app/core/services/` call
-`HttpClient` against the real API. The remaining `of(...)` calls are `catchError`
-fallbacks and one default storage policy — do not "wire them up", they are
-already wired. `src/app/core/models/` mirrors the API's response shapes; the
+**This app has no stub data.** Of the 18 services in `src/app/core/services/`, 15
+call `HttpClient` against the real API, and the others make no requests. The
+remaining `of(...)` calls are `catchError` fallbacks and one default storage
+policy — do not "wire them up", they are already wired. `src/app/core/models/` mirrors the API's response shapes; the
 backend's `SCHEMA.md` and `src/auth/dto/current-user.dto.ts` are the source of
 truth for them. Read those rather than guessing.
 
@@ -55,7 +55,7 @@ npm ci
 npm start          # http://localhost:4200
 ```
 
-Requires Node `^18.19.1 || ^20.11.1 || >=22` (see `engines` in `package.json`).
+Requires Node `^22.22.3 || ^24.15.0 || >=26.0.0` (see `engines` in `package.json`).
 
 `ng serve` proxies `/api` to `http://localhost:3000` via `proxy.conf.json`, so
 **bring the backend up first** — see its
@@ -133,12 +133,13 @@ feat(applications): surface the Mercenary track in intake + review (T-0226..T-02
 
 ## Testing
 
-| Command           | What it covers                               |
-| ----------------- | -------------------------------------------- |
-| `npm test`        | Karma/Jasmine in watch mode, real Chrome     |
-| `npm run test:ci` | The same suite once, headless — what CI runs |
+| Command                 | What it covers                                                  |
+| ----------------------- | --------------------------------------------------------------- |
+| `npm test`              | Karma/Jasmine in watch mode, real Chrome                        |
+| `npm run test:ci`       | The same suite once, headless — what CI runs                    |
+| `npm run test:approval` | The config editor in the real app with the real API, on request |
 
-There is **no end-to-end suite**. Unit specs are the whole safety net, so
+CI runs **no end-to-end suite**. Unit specs are the whole safety net there, so
 behavioural changes need one.
 
 Write specs that pin the _reason_ a thing exists, not its current output. A spec
@@ -151,6 +152,38 @@ For anything routing-shaped, prefer `RouterTestingHarness` over asserting on a
 snapshot object — several bugs in this app only appear on the _second_
 navigation, and a harness is the only thing that catches those.
 
+### The approval test
+
+`npm run test:approval` builds this app, starts it together with the API, and lets
+officers work on configs in Google Chrome, 1440 and 390 pixels wide. It is in
+[`e2e/`](e2e) and takes one to three minutes. Run it before a new version of
+`holdfast-config-builder` or a change to the config pages goes live.
+
+It needs:
+
+- both repositories side by side, with `npm ci` done in each,
+- Google Chrome. Nothing is downloaded for it,
+- MySQL. Without other settings it uses the backend's own, which
+  `docker compose up -d db` starts there. For another one, set `DB_HOST`, `DB_PORT`,
+  `DB_USERNAME` and `DB_PASSWORD`.
+
+Everything else it starts and stops by itself. Each test gets its own API with a new
+database (`lords_dashboard_approval_0` and `_1`, removed afterwards), so your local
+data stays as it is.
+
+**It never talks to the real game server or to Discord.** The test sets
+`GAME_PANEL_MOCK=true` and an empty key itself, starts the API in a folder without a
+`.env`, and stops before the first click if the server is not the simulated one. Keep
+it that way when you change `e2e/dashboard.ts`.
+
+A test fails when a page does something wrong, and also when the browser reports an
+error, when a request fails or goes to another site, and when a password of the
+simulated server can be read anywhere that nobody asked for it. If a test provokes a
+refusal on purpose, it says so with `officer.expects(...)`.
+
+When a test fails, `npx playwright show-trace` with the file that the output names
+shows every step of it.
+
 ---
 
 ## Conventions that are load-bearing
@@ -158,27 +191,51 @@ navigation, and a harness is the only thing that catches those.
 ### NgModule, and `standalone: false` on every component
 
 This app is deliberately **not** standalone. Features are lazy-loaded NgModules
-(`public`, `onboarding`, `member`, `admin`), each declaring its own components
+(`public`, `auth`, `onboarding`, `admin`), each declaring its own components
 and its own `const routes: Routes`. `angular.json` sets `standalone: false` in
 the component/directive/pipe schematics so `ng generate` matches — do not flip a
 component to standalone in passing, it breaks the module that declares it.
 
-Route tables are **not** all in `app-routing.module.ts`. There are five: the root
-one plus an inline table in each feature module. When you change routing, check
-all five.
+Route tables are **not** all in `app-routing.module.ts`. There are six: the root
+one, an inline table in each feature module, and one in the config editor, which is
+a lazy module of its own inside `admin`. When you change routing, check all six.
 
 ### Zero extra runtime dependencies
 
 Production dependencies are `@angular/*`, `bootstrap`, `bootstrap-icons`, `rxjs`,
-`tslib` and `zone.js`. That is the whole list, and it is a deliberate posture:
-there is **no date library, no markdown library, no lodash, no icon framework
-beyond bootstrap-icons.**
+`tslib` and `zone.js`, plus one written exception below. That is the whole list, and
+it is a deliberate posture: there is **no date library, no markdown library, no
+lodash, no icon framework beyond bootstrap-icons.**
 
 If you need one of those, hand-write the minimum in `src/app/shared/services/`
 and say so in the PR. A 40-line date formatter that does exactly what three
 screens need beats 70 kB of locale data in the initial bundle — and the
-production build has budgets (540 kB initial warning, 1 MB error; 6 kB per
+production build has budgets (620 kB initial warning, 1 MB error; 8 kB per
 component stylesheet) that will tell you when you got it wrong.
+
+**The exception is `holdfast-config-builder`**, the visual editor for the game
+server's config files. It knows every setting, map and class of the game, has a
+website and tests of its own, and is used outside this dashboard too, so it is a
+separate public package instead of a copy in this repository.
+
+- It brings no other packages along. React is inside its one script, so nothing in
+  this app may import React.
+- It loads on the config editor's pages only. `ConfigBuilderLoaderService` is the
+  one file that imports it, with `import()`. Its styles and fonts are copied by an
+  `assets` entry in `angular.json`. The first load of the app must not grow because
+  of it, so compare "Initial total" of `npm run build` before and after a change.
+- It is not on npm yet, so its archive is in `vendor/`. To update it, raise the
+  version in the package's own repository, run `npm pack` there, put the new
+  `holdfast-config-builder-<version>.tgz` in `vendor/` and remove the old one,
+  change the version in `package.json`, run `npm install`, and commit the archive
+  together with `package-lock.json`. **Never replace an archive without a new
+  version number:** npm would keep installing the old one from its cache, and
+  browsers would keep the old style sheet for a month.
+- Once it is on npm, the `file:` address in `package.json` becomes a version, and
+  `vendor/` and its line in the `Dockerfile` can go.
+- Pictures of maps are not part of it. They are in `src/assets/images/maps/`, and
+  `maps-with-picture.json` next to the editor's pages lists them. `npm run lint`
+  compares the two.
 
 ### Where the design system lives
 
@@ -193,7 +250,7 @@ component stylesheet) that will tell you when you got it wrong.
 - `src/styles/_base|_buttons|_forms|_components|_layout.scss` — the global class
   layer (`.panel`, `.btn-*`, `.hf-input`, `.hf-table`, `.page-title`, …). Reach
   for an existing class before writing component SCSS.
-- `src/app/shared/components/` — the twelve reusable `hf-*` components.
+- `src/app/shared/components/` — the reusable `hf-*` components.
 
 ### Responsive rules
 

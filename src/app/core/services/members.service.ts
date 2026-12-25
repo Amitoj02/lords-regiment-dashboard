@@ -7,6 +7,7 @@ import { Member, MemberRole } from '../models/member.model';
 import { SocialPlatform } from '../models/social-link.model';
 import { RegimentEvent } from '../models/event.model';
 import { PublicMembersService } from './public-members.service';
+import { pathPart } from './path-part';
 
 /** One linked account on the way OUT — a handle, never a URL (T-0289). */
 export interface MemberSocialLinkEdit {
@@ -113,7 +114,7 @@ export class MembersService {
     }
 
     getById(id: string): Observable<Member> {
-        return this.http.get<ApiMember>(`${this.base}/${id}`).pipe(map(mapMember));
+        return this.http.get<ApiMember>(`${this.base}/${pathPart(id)}`).pipe(map(mapMember));
     }
 
     /**
@@ -134,7 +135,7 @@ export class MembersService {
         if (changes.bio !== undefined) body['bio'] = changes.bio;
         if (changes.socialLinks !== undefined) body['socialLinks'] = changes.socialLinks;
         return this.http
-            .patch<ApiMember>(`${this.base}/${id}`, body)
+            .patch<ApiMember>(`${this.base}/${pathPart(id)}`, body)
             .pipe(map(mapMember), this.wrote());
     }
 
@@ -152,64 +153,64 @@ export class MembersService {
     /** A member's attended events (profile Event History tab, T-0142). */
     getEvents(id: string): Observable<RegimentEvent[]> {
         return this.http
-            .get<ApiEvent[]>(`${this.base}/${id}/events`)
+            .get<ApiEvent[]>(`${this.base}/${pathPart(id)}/events`)
             .pipe(map((rows) => rows.map(mapEvent)));
     }
 
     /** A member's event RSVPs (profile RSVPs tab, T-0142). */
     getRsvps(id: string): Observable<RegimentEvent[]> {
         return this.http
-            .get<ApiEvent[]>(`${this.base}/${id}/rsvps`)
+            .get<ApiEvent[]>(`${this.base}/${pathPart(id)}/rsvps`)
             .pipe(map((rows) => rows.map(mapEvent)));
     }
 
     // ── Admin actions (each returns the updated member) ──────────────────────
     changeRank(id: string, rankId: string, note?: string): Observable<Member> {
         return this.http
-            .post<ApiMember>(`${this.base}/${id}/rank`, { rankId, note })
+            .post<ApiMember>(`${this.base}/${pathPart(id)}/rank`, { rankId, note })
             .pipe(map(mapMember), this.wrote());
     }
 
     changeRole(id: string, role: MemberRole, note?: string): Observable<Member> {
         return this.http
-            .post<ApiMember>(`${this.base}/${id}/role`, { role, note })
+            .post<ApiMember>(`${this.base}/${pathPart(id)}/role`, { role, note })
             .pipe(map(mapMember), this.wrote());
     }
 
     awardMedal(id: string, medalId: string, detail?: string): Observable<Member> {
         return this.http
-            .post<ApiMember>(`${this.base}/${id}/medals`, { medalId, detail })
+            .post<ApiMember>(`${this.base}/${pathPart(id)}/medals`, { medalId, detail })
             .pipe(map(mapMember), this.wrote());
     }
 
     removeMedal(id: string, medalId: string): Observable<Member> {
         return this.http
-            .delete<ApiMember>(`${this.base}/${id}/medals/${medalId}`)
+            .delete<ApiMember>(`${this.base}/${pathPart(id)}/medals/${pathPart(medalId)}`)
             .pipe(map(mapMember), this.wrote());
     }
 
     suspend(id: string, until: string, reason?: string): Observable<Member> {
         return this.http
-            .post<ApiMember>(`${this.base}/${id}/suspend`, { until, reason })
+            .post<ApiMember>(`${this.base}/${pathPart(id)}/suspend`, { until, reason })
             .pipe(map(mapMember), this.wrote());
     }
 
     ban(id: string, reason?: string): Observable<Member> {
         return this.http
-            .post<ApiMember>(`${this.base}/${id}/ban`, { reason })
+            .post<ApiMember>(`${this.base}/${pathPart(id)}/ban`, { reason })
             .pipe(map(mapMember), this.wrote());
     }
 
     unban(id: string): Observable<Member> {
         return this.http
-            .post<ApiMember>(`${this.base}/${id}/unban`, {})
+            .post<ApiMember>(`${this.base}/${pathPart(id)}/unban`, {})
             .pipe(map(mapMember), this.wrote());
     }
 
     /** Lift an active suspension (POST /members/:id/unsuspend). Mirrors {@link unban}. */
     unsuspend(id: string): Observable<Member> {
         return this.http
-            .post<ApiMember>(`${this.base}/${id}/unsuspend`, {})
+            .post<ApiMember>(`${this.base}/${pathPart(id)}/unsuspend`, {})
             .pipe(map(mapMember), this.wrote());
     }
 
@@ -219,13 +220,15 @@ export class MembersService {
      * medals, and safe to press twice — see {@link DeriveFromDiscordResult}.
      */
     deriveFromDiscord(id: string): Observable<DeriveFromDiscordResult> {
-        return this.http.post<ApiDeriveResult>(`${this.base}/${id}/derive-from-discord`, {}).pipe(
-            map((res) => ({ ...res, member: mapMember(res.member) })),
-            this.wrote(),
-        );
+        return this.http
+            .post<ApiDeriveResult>(`${this.base}/${pathPart(id)}/derive-from-discord`, {})
+            .pipe(
+                map((res) => ({ ...res, member: mapMember(res.member) })),
+                this.wrote(),
+            );
     }
 
     getServiceRecord(id: string): Observable<ServiceRecordEntry[]> {
-        return this.http.get<ServiceRecordEntry[]>(`${this.base}/${id}/service-record`);
+        return this.http.get<ServiceRecordEntry[]>(`${this.base}/${pathPart(id)}/service-record`);
     }
 }

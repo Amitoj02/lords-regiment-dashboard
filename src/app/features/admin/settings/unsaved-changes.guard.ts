@@ -7,6 +7,8 @@ import { CanDeactivateFn } from '@angular/router';
 export interface HasUnsavedChanges {
     /** True when leaving now would silently discard the user's typing. */
     hasUnsavedChanges(): boolean;
+    /** What to ask when leaving would lose something other than typing. */
+    leavingPrompt?(): string | null;
 }
 
 /**
@@ -32,5 +34,5 @@ export const unsavedChangesGuard: CanDeactivateFn<Partial<HasUnsavedChanges>> = 
     if (typeof component?.hasUnsavedChanges !== 'function' || !component.hasUnsavedChanges()) {
         return true;
     }
-    return confirm(UNSAVED_CHANGES_PROMPT);
+    return confirm(component.leavingPrompt?.() ?? UNSAVED_CHANGES_PROMPT);
 };

@@ -9,6 +9,7 @@ import {
     mapGalleryItem,
 } from '../models/api.model';
 import { GalleryItem, GalleryItemStatus, GalleryItemType } from '../models/gallery.model';
+import { pathPart } from './path-part';
 
 /** One file in a multi-file submission (POST /gallery). `sizeBytes` is a numeric string. */
 export interface GalleryFileInput {
@@ -87,7 +88,9 @@ export class GalleryService {
     }
 
     getById(id: string): Observable<GalleryItem> {
-        return this.http.get<ApiGalleryItem>(`${this.base}/${id}`).pipe(map(mapGalleryItem));
+        return this.http
+            .get<ApiGalleryItem>(`${this.base}/${pathPart(id)}`)
+            .pipe(map(mapGalleryItem));
     }
 
     /**
@@ -132,19 +135,19 @@ export class GalleryService {
      */
     update(id: string, payload: UpdateGalleryPayload): Observable<GalleryItem> {
         return this.http
-            .patch<ApiGalleryItem>(`${this.base}/${id}`, payload)
+            .patch<ApiGalleryItem>(`${this.base}/${pathPart(id)}`, payload)
             .pipe(map(mapGalleryItem));
     }
 
     approve(id: string): Observable<GalleryItem> {
         return this.http
-            .post<ApiGalleryItem>(`${this.base}/${id}/approve`, {})
+            .post<ApiGalleryItem>(`${this.base}/${pathPart(id)}/approve`, {})
             .pipe(map(mapGalleryItem));
     }
 
     decline(id: string, reason?: string): Observable<GalleryItem> {
         return this.http
-            .post<ApiGalleryItem>(`${this.base}/${id}/decline`, { reason })
+            .post<ApiGalleryItem>(`${this.base}/${pathPart(id)}/decline`, { reason })
             .pipe(map(mapGalleryItem));
     }
 
@@ -159,15 +162,15 @@ export class GalleryService {
      * liked something is not a public fact).
      */
     likeState(id: string): Observable<GalleryLikeState> {
-        return this.http.get<GalleryLikeState>(`${this.base}/${id}/like`);
+        return this.http.get<GalleryLikeState>(`${this.base}/${pathPart(id)}/like`);
     }
 
     like(id: string): Observable<GalleryLikeState> {
-        return this.http.post<GalleryLikeState>(`${this.base}/${id}/like`, {});
+        return this.http.post<GalleryLikeState>(`${this.base}/${pathPart(id)}/like`, {});
     }
 
     unlike(id: string): Observable<GalleryLikeState> {
-        return this.http.delete<GalleryLikeState>(`${this.base}/${id}/like`);
+        return this.http.delete<GalleryLikeState>(`${this.base}/${pathPart(id)}/like`);
     }
 
     /**
@@ -179,10 +182,10 @@ export class GalleryService {
      * does not move the number.
      */
     recordView(id: string): Observable<GalleryViewState> {
-        return this.http.post<GalleryViewState>(`${this.base}/${id}/view`, {});
+        return this.http.post<GalleryViewState>(`${this.base}/${pathPart(id)}/view`, {});
     }
 
     delete(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.base}/${id}`);
+        return this.http.delete<void>(`${this.base}/${pathPart(id)}`);
     }
 }
