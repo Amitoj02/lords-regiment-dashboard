@@ -9,9 +9,10 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:ci": "ng test --watch=false --browsers=ChromeHeadless",
-    "lint": "ng lint && npm run lint:contrast",
+    "lint": "ng lint && npm run lint:contrast && npm run lint:maps",
     "lint:fix": "ng lint --fix",
     "lint:contrast": "node scripts/check-contrast.mjs",
+    "lint:maps": "node scripts/check-map-pictures.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -37,6 +38,7 @@
     "@angular/router": "^22.0.8",
     "bootstrap": "^5.3.3",
     "bootstrap-icons": "^1.11.3",
+    "holdfast-config-builder": "file:vendor/holdfast-config-builder-0.1.0.tgz",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.16.2"

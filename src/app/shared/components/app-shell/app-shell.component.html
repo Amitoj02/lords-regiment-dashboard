@@ -21,7 +21,7 @@
 
         <!-- Page scroll area -->
         <div class="appscroll">
-            <div class="page">
+            <div [class]="fill ? 'fill' : 'page'">
                 <!-- Optional page heading -->
                 @if (title) {
                 <div class="page-head">
@@ -36,6 +36,7 @@
                 <ng-content></ng-content>
             </div>
 
+            @if (!fill) {
             <!-- In-shell legal links (T-0126) — same public legal routes -->
             <footer class="appshell-footer">
                 <a routerLink="/terms">Terms</a>
@@ -44,6 +45,7 @@
                 <span class="appshell-footer-sep">·</span>
                 <a routerLink="/guidelines">Community Guidelines</a>
             </footer>
+            }
         </div>
 
         <!-- Mobile bottom navigation -->

@@ -26,4 +26,7 @@ BUNDLED THIRD-PARTY CONTENT
 ---------------------------
 
 Runtime and build dependencies are declared in package.json and resolved from
-the npm registry under their own licenses; they are not vendored here.
+the npm registry under their own licenses; they are not vendored here. The one
+exception is holdfast-config-builder (MIT), a package archive in vendor/. The
+notices for the software inside it are in the archive's THIRD_PARTY_NOTICES.md,
+which the site also serves under /holdfast-config-builder/.

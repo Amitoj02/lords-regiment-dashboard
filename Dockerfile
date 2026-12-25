@@ -12,6 +12,8 @@
 FROM node:26-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json* ./
+# npm installs the config editor from this folder (see CONTRIBUTING.md).
+COPY vendor ./vendor
 RUN npm ci
 
 # ── Development image: ng serve (command supplied by the compose dev override) ─

@@ -1,0 +1,52 @@
+// The config editor in the dashboard's colors, fonts and corners. The editor's
+// package draws itself with --hcb-* variables and gives them neutral values on its
+// own root element, so they have to be set on that element to win.
+//
+// `@use` this in the style sheet of the component that holds the editor. A hex value
+// here is a shade that lies between two tokens; the text shades are lighter than
+// --t-300 and --t-400 so that small print stays readable.
+:host ::ng-deep .hcb {
+    // Surfaces
+    --hcb-bg: var(--ink-900);
+    --hcb-deep: var(--ink-900);
+    --hcb-panel: var(--ink-850);
+    --hcb-raise: var(--ink-750);
+    --hcb-hover: #262e3c;
+    --hcb-sel: #1e1c1c;
+    --hcb-rowh: #151a24;
+    --hcb-line: #222836;
+    --hcb-line2: var(--rule-3);
+
+    // Text
+    --hcb-ink: var(--t-100);
+    --hcb-ink2: #bab3a1;
+    --hcb-ink3: #978f7c;
+    --hcb-code-v: #d8cfae;
+
+    // Accent, the main button and switches
+    --hcb-acc: var(--brass-300);
+    --hcb-acc-ink: #1a1306;
+    --hcb-acc-soft: rgba(176, 132, 54, 0.13);
+    --hcb-pri: linear-gradient(180deg, var(--brass-400), #a97e2b);
+    --hcb-pri-h: linear-gradient(180deg, #d5a955, #b58432);
+    --hcb-tog: var(--laurel-600);
+    --hcb-tog-k: var(--brass-300);
+    --hcb-bar: var(--laurel-400);
+
+    // Problems and results
+    --hcb-bad: #d98d84;
+    --hcb-bad-soft: rgba(166, 77, 68, 0.16);
+    --hcb-warn: var(--brass-300);
+    --hcb-warn-soft: rgba(176, 132, 54, 0.1);
+    --hcb-good: #a4b884;
+
+    // Type and corners
+    --hcb-head: var(--serif);
+    --hcb-body: var(--sans);
+    --hcb-mono: var(--mono);
+    --hcb-head-w: 600;
+    --hcb-head-s: 100%;
+    --hcb-r: var(--r-2);
+
+    font-size: 14px;
+}

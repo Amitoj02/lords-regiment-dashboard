@@ -15,6 +15,7 @@ import { settingsAccessGuard } from '../../core/guards/settings-access.guard';
 import { manageEventsGuard } from '../../core/guards/manage-events.guard';
 import { moderateGalleryGuard } from '../../core/guards/moderate-gallery.guard';
 import { gameServerGuard } from '../../core/guards/game-server.guard';
+import { configureGameServerGuard } from '../../core/guards/configure-game-server.guard';
 import { BotStatusComponent } from './bot-status/bot-status.component';
 import { GameServerComponent } from './game-server/game-server.component';
 import { ConfigPanelComponent } from './game-server/config-panel/config-panel.component';
@@ -91,6 +92,12 @@ const routes: Routes = [
         canActivate: [gameServerGuard],
         canDeactivate: [unsavedChangesGuard],
         title: 'Game Server',
+    },
+    {
+        path: 'game-server/configs',
+        canActivate: [configureGameServerGuard],
+        loadChildren: () =>
+            import('./config-editor/config-editor.module').then((m) => m.ConfigEditorModule),
     },
 
     // ── Old staff URLs, kept alive permanently (T-0287) ─────────────────────

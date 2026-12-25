@@ -1,0 +1,228 @@
+<hf-app-shell [activeRoute]="'game-server'" [crumbs]="crumbs" [fill]="true">
+    <!-- A button that can't be used for now only looks off. Really off it would lose the
+         focus, and a dialog that opens then could not give it back. -->
+    <div class="ce-head">
+        <div class="ce-name">
+            <a class="ce-back" routerLink="/app/game-server"
+                ><span aria-hidden="true">‹</span> Game Server</a
+            >
+            <h1 #heading class="ce-title" tabindex="-1">
+                <span class="ce-title-text">{{ config?.title ?? 'Config Editor' }} </span>
+                @if (startsNext && config) {
+                <span class="badge brass">Starts next</span>
+                }
+            </h1>
+            @if (config) {
+            <p class="ce-links">
+                <span class="mono">{{ config.file }}</span>
+                <a [routerLink]="['/app/game-server/configs', config.id, 'history']">History</a>
+            </p>
+            }
+        </div>
+        @if (phase === 'open') {
+        <div class="ce-save">
+            <p class="ce-saved">
+                {{ savedLine }} @if (!isOnServer && !serverWarning) {
+                <span>The running server is not affected.</span>
+                }
+            </p>
+            <button
+                type="button"
+                class="btn btn-secondary"
+                [attr.aria-disabled]="saving || !state?.isDirty || null"
+                (click)="save()"
+            >
+                Save draft
+            </button>
+        </div>
+        }
+    </div>
+
+    @if (signedOut) {
+    <hf-notice class="ce-line" variant="err" role="alert">
+        You are signed out. Your edits are still here.
+        <a href="/login" target="_blank" rel="noopener">Sign in in a new tab</a>, then come back and
+        save again.
+    </hf-notice>
+    } @if (phase === 'open') { @if (serverWarning) {
+    <hf-notice class="ce-line" variant="err" role="alert" [body]="serverWarning"></hf-notice>
+    } @if (outdated) {
+    <hf-notice
+        class="ce-line"
+        variant="warn"
+        body="The server’s version changed after this draft was started. The review compares with the new one. Putting this draft on the server can take that change back."
+    ></hf-notice>
+    } @if (otherDraft) {
+    <hf-notice class="ce-line" variant="warn">
+        {{ otherDraft }} This page doesn’t show it.
+        <a [routerLink]="['/app/game-server/configs', config?.id]" target="_blank" rel="noopener"
+            >Look at it</a
+        >
+    </hf-notice>
+    } @if (behind.length) {
+    <hf-notice class="ce-line" variant="info" role="status" [body]="behindLine"></hf-notice>
+    } @if (opened && opened.isThere) {
+    <hf-notice class="ce-line" variant="info" role="status" [body]="opened.line"></hf-notice>
+    } } @if (earlierProblem) {
+    <hf-notice
+        class="ce-line"
+        variant="err"
+        role="alert"
+        title="The version from the history could not be opened"
+        [body]="earlierProblem"
+    ></hf-notice>
+    }
+
+    <div class="ce-stage">
+        <div #host class="ce-editor"></div>
+
+        @if (phase !== 'open') {
+        <div class="ce-message">
+            @switch (phase) { @case ('loading') {
+            <p role="status">Opening the config…</p>
+            } @case ('failed') {
+            <p role="alert">{{ problem }}</p>
+            <button type="button" class="btn btn-secondary" (click)="tryAgain()">Try again</button>
+            } @case ('editor-failed') {
+            <p role="alert">The editor could not be loaded.</p>
+            <button type="button" class="btn btn-secondary" (click)="reload()">Try again</button>
+            } @case ('closed') {
+            <p>{{ problem }}</p>
+            @if (canRepair) {
+            <p>{{ draftLine }}</p>
+            }
+            <div class="ce-buttons">
+                @if (canRepair) {
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    [attr.aria-disabled]="asking || null"
+                    (click)="putOnServer()"
+                >
+                    Put the draft on the server
+                </button>
+                }
+                <a
+                    class="btn btn-secondary"
+                    [routerLink]="['/app/game-server/configs', config?.id, 'history']"
+                    >Open the history</a
+                >
+            </div>
+            @if (askProblem) {
+            <p class="field-error" role="alert">{{ askProblem }}</p>
+            } @if (downloads.length) {
+            <p class="ce-small">
+                You can also download the files. They hold the server’s passwords, so take care who
+                gets them.
+            </p>
+            <div class="ce-buttons">
+                @for (file of downloads; track file) {
+                <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    [attr.aria-disabled]="downloading || null"
+                    (click)="download(file)"
+                >
+                    Download {{ file }}
+                </button>
+                }
+            </div>
+            @if (downloadProblem) {
+            <p class="field-error" role="alert">{{ downloadProblem }}</p>
+            } } } }
+        </div>
+        }
+    </div>
+
+    <!-- The editor shows this in its review, below its own part about saving. -->
+    <ng-template #serverSection>
+        <section class="ce-server" aria-labelledby="ce-server-title">
+            <h3 id="ce-server-title">On the server</h3>
+            @if (!canWrite) {
+            <p>This dashboard only reads the server for now.</p>
+            } @else {
+            <p>
+                @if (startsNext) { The server starts with this config. It reads a new version at its
+                next start. } @else { {{ withOneEnd('Used when someone switches to ' + config?.title
+                + '.') }} }
+            </p>
+            <button
+                type="button"
+                class="btn btn-secondary btn-block"
+                [attr.aria-disabled]="saving || asking || !!putObstacle || null"
+                [attr.aria-describedby]="putObstacle ? 'ce-server-hint' : null"
+                (click)="putOnServer()"
+            >
+                Put on the server
+            </button>
+            @if (putObstacle) {
+            <p id="ce-server-hint" class="ce-small">{{ putObstacle }}</p>
+            } @else if (state?.isDirty) {
+            <p class="ce-small">Your edits are saved as a draft first.</p>
+            } @if (askProblem) {
+            <p class="field-error" role="alert">{{ askProblem }}</p>
+            } }
+        </section>
+    </ng-template>
+
+    @if (putting && config) {
+    <app-config-put-dialog
+        [config]="config"
+        [change]="putting.change"
+        purpose="put"
+        [changeLabel]="putting.label"
+        [shown]="shown"
+        (finished)="putEnded($event)"
+        (closed)="putClosed()"
+    ></app-config-put-dialog>
+    }
+
+    <dialog #newerDialog class="gs-dialog" aria-labelledby="ce-newer-title">
+        @if (newer) {
+        <h2 id="ce-newer-title" class="panel-title">{{ newer.sentence }}</h2>
+        <p class="gs-text">
+            @if (!newer.change) { Somebody put it on the server or deleted it. } {{ state?.isDirty ?
+            'Your edits are still here.' : 'This page still shows the one you opened.' }} @if
+            (newer.change) { If you save yours over it, the other draft stays in the history. }
+        </p>
+        <div role="status">
+            @if (newer.comparing) {
+            <p class="gs-text">Looking for what changed…</p>
+            }
+        </div>
+        @if (newer.differences; as differences) { @if (differences.length) {
+        <p class="gs-text">What changed in the newer draft since the version you started from:</p>
+        <ul class="ce-differences">
+            @for (difference of differences; track $index) {
+            <li>
+                @if (difference.title) {
+                <strong>{{ difference.title }}</strong>
+                } {{ difference.text }}
+            </li>
+            }
+        </ul>
+        @if (newer.more) {
+        <p class="gs-text">
+            And {{ newer.more }} more {{ newer.more === 1 ? 'change' : 'changes' }}.
+        </p>
+        } } @else {
+        <p class="gs-text">The newer draft says the same as the version you started from.</p>
+        } }
+        <div class="gs-dialog-actions">
+            <button type="button" class="btn btn-ghost" (click)="newerDialog.close()">
+                Keep editing
+            </button>
+            <a
+                class="btn btn-ghost"
+                [routerLink]="['/app/game-server/configs', config?.id]"
+                target="_blank"
+                rel="noopener"
+                >Look at it</a
+            >
+            <button type="button" class="btn btn-secondary" (click)="saveOverNewer()">
+                {{ newer.change ? 'Save mine over it' : 'Save mine as a new draft' }}
+            </button>
+        </div>
+        }
+    </dialog>
+</hf-app-shell>

@@ -2,18 +2,18 @@
 :host {
     display: block;
     height: 100%;
-    min-height: 100%;
-}
-
-.appshell {
-    height: 100%;
-    min-height: 100%;
 }
 
 .page-head-actions {
     display: flex;
     align-items: center;
     gap: 10px;
+}
+
+.fill {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
 }
 
 /* In-shell legal footer (T-0126) */
