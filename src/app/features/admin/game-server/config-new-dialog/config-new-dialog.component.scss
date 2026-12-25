@@ -1,0 +1,10 @@
+@use '../dialog';
+
+.field-label {
+    margin-top: 14px;
+    color: var(--t-300);
+}
+
+.field-error {
+    margin-bottom: 0;
+}

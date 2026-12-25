@@ -1,0 +1,64 @@
+<dialog
+    #dialog
+    class="gs-dialog switch-dialog"
+    aria-labelledby="gs-switch-title"
+    [attr.closedby]="phase === 'switching' ? 'none' : null"
+    (cancel)="onCancel($event)"
+    (close)="closed.emit()"
+>
+    @if (config; as config) {
+    <h2 id="gs-switch-title" class="panel-title">Switch to {{ config.title }}?</h2>
+
+    @if (phase === 'unknown') {
+    <p class="gs-text" role="status">{{ lostLine }}</p>
+    <div class="gs-dialog-actions">
+        <button type="button" class="btn btn-ghost" (click)="close()">Close</button>
+    </div>
+    } @else {
+    <p class="gs-text">The server reads it at its next start.</p>
+    @if (config.draft) {
+    <p class="gs-text">The draft from {{ draftDay }} isn’t on the server and won’t be used.</p>
+    } @if (power === 'restart' && !startsAlready) {
+    <p class="gs-text">If you restart now, everyone playing is disconnected.</p>
+    } @if (problem) {
+    <p class="field-error" role="alert">{{ problem }}</p>
+    } @if (startsAlready && phase === 'asking') {
+    <p class="gs-text" role="status">The server starts with {{ config.title }} already.</p>
+    <div class="gs-dialog-actions">
+        <button type="button" class="btn btn-ghost" (click)="close()">Close</button>
+    </div>
+    } @else {
+    <div class="gs-dialog-actions">
+        <button
+            type="button"
+            class="btn btn-ghost"
+            [disabled]="phase === 'switching'"
+            (click)="close()"
+        >
+            Cancel
+        </button>
+        <button
+            type="button"
+            class="btn"
+            [class.btn-secondary]="power"
+            [class.btn-primary]="!power"
+            [attr.aria-disabled]="phase === 'switching' || null"
+            (click)="switchTo(config, null)"
+        >
+            At the next restart
+        </button>
+        @if (power) {
+        <button
+            type="button"
+            class="btn btn-primary"
+            [attr.aria-disabled]="phase === 'switching' || null"
+            (click)="switchTo(config, power)"
+        >
+            {{ power === 'restart' ? 'Switch and restart now' : 'Switch and start' }}
+        </button>
+        }
+    </div>
+    } @if (phase === 'switching') {
+    <p class="field-hint" role="status">Switching…</p>
+    } } }
+</dialog>

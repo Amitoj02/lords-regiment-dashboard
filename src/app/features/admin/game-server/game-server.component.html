@@ -12,30 +12,31 @@
             {{ status ? 'The status could not be refreshed and may be out of date.' : 'The status
             could not be loaded.' }} Trying again…
         </hf-notice>
-        } @if (!status) { @if (!outOfDate) {
-        <div class="empty">
-            <div class="e-body">Checking on the server…</div>
-        </div>
-        } } @else if (status.availability !== 'available') {
+        } @if (status && status.availability !== 'available') {
         <hf-notice
             [variant]="status.availability === 'not_configured' ? 'info' : 'warn'"
             [body]="status.problem ?? ''"
         ></hf-notice>
         } @else {
+        <!-- It is there before the first status is, so that nothing below it moves. -->
         <div class="panel gs-server">
             <div class="gs-head">
-                <div>
+                <div class="gs-about">
                     <div class="gs-state" role="status">
                         <span
                             class="status-dot gs-dot"
-                            [class.gs-dot--running]="status.state === 'running'"
+                            [class.gs-dot--running]="status?.state === 'running'"
                             [class.gs-dot--changing]="changing"
                         ></span>
                         {{ stateLabel }}
                     </div>
+                    @if (status) {
                     <h2 class="gs-name">{{ status.name }}</h2>
                     @if (status.address) {
                     <div class="gs-address mono">{{ status.address }}</div>
+                    } } @else {
+                    <div class="gs-name">&nbsp;</div>
+                    <div class="gs-address mono">&nbsp;</div>
                     }
                 </div>
 
@@ -45,7 +46,7 @@
                         type="button"
                         class="btn btn-primary"
                         [disabled]="!accepts('start')"
-                        (click)="send('start')"
+                        (click)="ask('start')"
                     >
                         Start
                     </button>
@@ -53,7 +54,7 @@
                         type="button"
                         class="btn btn-secondary"
                         [disabled]="!accepts('restart')"
-                        (click)="send('restart')"
+                        (click)="ask('restart')"
                     >
                         Restart
                     </button>
@@ -80,12 +81,13 @@
                 }
             </div>
 
-            @if (interruption; as reason) {
-            <hf-notice
-                class="gs-interruption"
-                variant="warn"
-                [body]="reason.explanation"
-            ></hf-notice>
+            @if (startLine || !status || status.config === null) {
+            <!-- Null until the first look at the files is over. Nothing below may move then. -->
+            <p class="gs-text gs-start">{{ startLine || '&nbsp;' }}</p>
+            } @for (fault of faults; track fault.warning) {
+            <hf-notice class="gs-notice" variant="err" [body]="fault.warning"></hf-notice>
+            } @if (interruption; as reason) {
+            <hf-notice class="gs-notice" variant="warn" [body]="reason.explanation"></hf-notice>
             }
 
             <div class="gs-figures">
@@ -98,7 +100,7 @@
                 }
             </div>
 
-            @if (status.state && !status.live) {
+            @if (status?.state && !status?.live) {
             <p class="field-hint gs-lag">
                 The live connection to the server is down. What you see here can be up to 20 seconds
                 old.
@@ -106,41 +108,32 @@
             }
         </div>
 
-        <div class="gs-more">
-            @if (can('reinstall_game_server')) {
-            <div class="panel">
-                <div class="panel-header">
-                    <h2 class="panel-title">Reinstall</h2>
-                </div>
-                <div class="panel-body">
-                    <p class="gs-text">
-                        Stops the server and runs the installer that first set it up.
-                        <strong>Some files may be deleted or changed</strong>, so keep a copy of
-                        anything you need. The server stays off afterwards until someone starts it.
-                    </p>
-                    <button
-                        type="button"
-                        class="btn btn-destructive btn-sm"
-                        [disabled]="acting || !status.canReinstall"
-                        (click)="reinstallDialog.showModal()"
-                    >
-                        Reinstall server
-                    </button>
-                </div>
+        } @if (can('configure_game_server')) {
+        <app-config-panel
+            [status]="status"
+            (news)="catchUp()"
+            (powerNow)="sendAfterSwitch($event)"
+        ></app-config-panel>
+        } @if (status?.availability === 'available' && can('reinstall_game_server')) {
+        <div class="panel gs-reinstall">
+            <div class="panel-header">
+                <h2 class="panel-title">Reinstall</h2>
             </div>
-            } @if (can('configure_game_server')) {
-            <div class="panel">
-                <div class="panel-header">
-                    <h2 class="panel-title">Configuration</h2>
-                    <span class="badge brass">Coming soon</span>
-                </div>
-                <div class="panel-body">
-                    <p class="gs-text">
-                        The Holdfast config editor will open from here once it is ready.
-                    </p>
-                </div>
+            <div class="panel-body">
+                <p class="gs-text">
+                    Stops the server and runs the installer that first set it up.
+                    <strong>Some files may be deleted or changed</strong>, so keep a copy of
+                    anything you need. The server stays off afterwards until someone starts it.
+                </p>
+                <button
+                    type="button"
+                    class="btn btn-destructive btn-sm"
+                    [disabled]="acting || !status?.canReinstall"
+                    (click)="reinstallDialog.showModal()"
+                >
+                    Reinstall server
+                </button>
             </div>
-            }
         </div>
         }
     </div>
@@ -161,6 +154,27 @@
                 (click)="killDialog.close(); send('kill')"
             >
                 Kill server
+            </button>
+        </div>
+    </dialog>
+
+    <dialog #incompleteDialog class="gs-dialog" aria-labelledby="gs-incomplete-title">
+        <h2 id="gs-incomplete-title" class="panel-title">
+            {{ asked === 'start' ? 'Start' : 'Restart' }} with an incomplete config?
+        </h2>
+        @for (fault of faults; track fault.question) {
+        <p class="gs-text">{{ fault.question }}</p>
+        }
+        <div class="gs-dialog-actions">
+            <button type="button" class="btn btn-ghost" (click)="incompleteDialog.close()">
+                Cancel
+            </button>
+            <button
+                type="button"
+                class="btn btn-destructive"
+                (click)="incompleteDialog.close(); send(asked)"
+            >
+                {{ asked === 'start' ? 'Start anyway' : 'Restart anyway' }}
             </button>
         </div>
     </dialog>

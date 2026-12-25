@@ -20,6 +20,10 @@ import {
 import { AuthService } from '../../../core/services/auth.service';
 import { GameServerService } from '../../../core/services/game-server.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { HasUnsavedChanges } from '../settings/unsaved-changes.guard';
+import { ConfigPanelComponent } from './config-panel/config-panel.component';
+import { PowerAfterSwitch } from './config-switch-dialog/config-switch-dialog.component';
+import { StartFault, faultsOf, startLineOf, withOneEnd } from './config-words.util';
 import { Figure, figuresOf } from './game-server-figures.util';
 
 /** Between status requests while nothing is going on. */
@@ -78,7 +82,8 @@ const CONDITION_COPY: Record<
 /**
  * The regiment's Holdfast server: what it is doing, and the controls the caller
  * holds a capability for (T-0318). The controls follow the hosting panel's own
- * page: which are offered in which state, and that only Kill asks first.
+ * page: which are offered in which state, and that Kill asks first. Start and Restart
+ * only ask while something is wrong with the files that the game would read.
  */
 @Component({
     selector: 'app-game-server',
@@ -87,21 +92,29 @@ const CONDITION_COPY: Record<
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false,
 })
-export class GameServerComponent implements OnInit {
+export class GameServerComponent implements OnInit, HasUnsavedChanges {
     readonly crumbs = ['Game Server'];
 
     status: GameServerStatus | null = null;
-    figures: Figure[] = [];
+    figures: Figure[] = figuresOf({});
+    /** What is wrong with the files of the next start. */
+    faults: StartFault[] = [];
     /** The last status request failed, so what is on screen may no longer be true. */
     outOfDate = false;
     /** An action is on its way. One at a time: the next one depends on what this one does. */
     acting = false;
+    /** The power button that the question about an incomplete config is for. */
+    asked: 'start' | 'restart' = 'restart';
 
     @ViewChild('killDialog') private killDialog?: ElementRef<HTMLDialogElement>;
     @ViewChild('reinstallDialog') private reinstallDialog?: ElementRef<HTMLDialogElement>;
+    @ViewChild('incompleteDialog') private incompleteDialog?: ElementRef<HTMLDialogElement>;
+    @ViewChild(ConfigPanelComponent) private configPanel?: ConfigPanelComponent;
 
     private polling?: Subscription;
     private activeUntil = 0;
+    /** The server was out of sight, and nobody has compared the configs with it since. */
+    private wasLost = false;
 
     private readonly auth = inject(AuthService);
     private readonly gameServer = inject(GameServerService);
@@ -110,6 +123,15 @@ export class GameServerComponent implements OnInit {
 
     ngOnInit(): void {
         this.poll();
+    }
+
+    /** A switch that is on its way ends on this page, and a restart after it starts here. */
+    hasUnsavedChanges(): boolean {
+        return !!this.leavingPrompt();
+    }
+
+    leavingPrompt(): string | null {
+        return this.configPanel?.leavingPrompt ?? null;
     }
 
     can(capability: string): boolean {
@@ -133,8 +155,9 @@ export class GameServerComponent implements OnInit {
     }
 
     get stateLabel(): string {
+        if (!this.status) return 'Checking on the server…';
         // The state wins: after a failed reinstall the server can still run.
-        const state = this.status?.state;
+        const { state } = this.status;
         return state ? STATE_LABEL[state] : (this.interruption?.label ?? 'Unknown');
     }
 
@@ -145,8 +168,30 @@ export class GameServerComponent implements OnInit {
         );
     }
 
+    get startLine(): string {
+        return this.status ? startLineOf(this.status) : '';
+    }
+
+    /** Starts or restarts, but not without a warning when the game would read half a config. */
+    ask(signal: 'start' | 'restart'): void {
+        if (!this.faults.length) {
+            this.send(signal);
+            return;
+        }
+        this.asked = signal;
+        this.incompleteDialog?.nativeElement.showModal();
+    }
+
     send(signal: GameServerPowerSignal): void {
         this.act(this.gameServer.sendPowerSignal(signal));
+    }
+
+    /** Down at the list the server's state is out of sight, so a message says what happens. */
+    sendAfterSwitch({ signal, title }: PowerAfterSwitch): void {
+        this.act(
+            this.gameServer.sendPowerSignal(signal),
+            withOneEnd(`The server ${signal}s now with ${title}.`),
+        );
     }
 
     reinstall(): void {
@@ -155,7 +200,7 @@ export class GameServerComponent implements OnInit {
 
     /** Nobody is looking at a hidden tab, so it asks for nothing and catches up on return. */
     @HostListener('document:visibilitychange')
-    onVisibilityChange(): void {
+    catchUp(): void {
         if (!this.acting) this.poll();
     }
 
@@ -197,6 +242,7 @@ export class GameServerComponent implements OnInit {
                 },
                 error: () => {
                     this.outOfDate = true;
+                    this.wasLost = true;
                     this.poll(RETRY_MS);
                 },
             });
@@ -209,10 +255,26 @@ export class GameServerComponent implements OnInit {
     private show(status: GameServerStatus): void {
         this.status = status;
         this.figures = figuresOf(status);
+        this.faults = faultsOf(status);
         this.outOfDate = false;
         // A question about something that is no longer possible closes by itself.
         if (!this.killable) this.killDialog?.nativeElement.close();
         if (!status.canReinstall) this.reinstallDialog?.nativeElement.close();
+        if (!this.faults.length || !status.availableSignals.includes(this.asked)) {
+            this.incompleteDialog?.nativeElement.close();
+        }
+        if (status.availability !== 'available') this.wasLost = true;
+        else if (this.wasLost) this.compareConfigs();
+    }
+
+    /**
+     * Without it the list goes on saying that the server does not answer. A comparison
+     * that is running may have started in the silence, so this waits for its end.
+     */
+    private compareConfigs(): void {
+        if (!this.configPanel || this.configPanel.looking) return;
+        this.wasLost = false;
+        this.configPanel.keepLooking();
     }
 }
 

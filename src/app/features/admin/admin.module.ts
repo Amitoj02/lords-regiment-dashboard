@@ -17,6 +17,11 @@ import { moderateGalleryGuard } from '../../core/guards/moderate-gallery.guard';
 import { gameServerGuard } from '../../core/guards/game-server.guard';
 import { BotStatusComponent } from './bot-status/bot-status.component';
 import { GameServerComponent } from './game-server/game-server.component';
+import { ConfigPanelComponent } from './game-server/config-panel/config-panel.component';
+import { ConfigSwitchDialogComponent } from './game-server/config-switch-dialog/config-switch-dialog.component';
+import { ConfigNewDialogComponent } from './game-server/config-new-dialog/config-new-dialog.component';
+import { ConfigRenameDialogComponent } from './game-server/config-rename-dialog/config-rename-dialog.component';
+import { ConfigDeleteDraftDialogComponent } from './game-server/config-delete-draft-dialog/config-delete-draft-dialog.component';
 import { EventsAdminComponent } from './events-admin/events-admin.component';
 import { EventCreateComponent } from './event-create/event-create.component';
 import { GalleryModComponent } from './gallery-mod/gallery-mod.component';
@@ -84,6 +89,7 @@ const routes: Routes = [
         path: 'game-server',
         component: GameServerComponent,
         canActivate: [gameServerGuard],
+        canDeactivate: [unsavedChangesGuard],
         title: 'Game Server',
     },
 
@@ -114,6 +120,11 @@ const routes: Routes = [
         LegalEditorComponent,
         BotStatusComponent,
         GameServerComponent,
+        ConfigPanelComponent,
+        ConfigSwitchDialogComponent,
+        ConfigNewDialogComponent,
+        ConfigRenameDialogComponent,
+        ConfigDeleteDraftDialogComponent,
         EventsAdminComponent,
         EventCreateComponent,
         GalleryModComponent,

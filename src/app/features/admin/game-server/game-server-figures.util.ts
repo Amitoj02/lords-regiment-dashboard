@@ -9,13 +9,15 @@ export interface Figure {
 }
 
 const UNKNOWN = '—';
+const NO_BREAK_SPACE = '\u00a0';
 const BYTE_UNITS = ['Bytes', 'KiB', 'MiB', 'GiB', 'TiB'];
 
 /**
  * The usage tiles. Units and rounding follow the hosting panel's own page, so
- * that someone comparing the two reads the same numbers.
+ * that someone comparing the two reads the same numbers. Before the first status
+ * is there they are blank, and take as much room as later.
  */
-export function figuresOf(status: GameServerStatus): Figure[] {
+export function figuresOf(status: Partial<GameServerStatus>): Figure[] {
     return [
         { label: 'Uptime', value: orUnknown(status.uptimeMs, formatUptime), foot: '' },
         {
@@ -54,10 +56,11 @@ export function formatUptime(ms: number): string {
     return days > 0 ? `${days}d ${hours}h ${minutes}m` : `${hours}h ${minutes}m ${seconds % 60}s`;
 }
 
-function orUnknown(value: number | null, format: (value: number) => string): string {
-    return value === null ? UNKNOWN : format(value);
+function orUnknown(value: number | null | undefined, format: (value: number) => string): string {
+    return typeof value === 'number' ? format(value) : UNKNOWN;
 }
 
-function limitLabel(limit: number | null, format: (value: number) => string): string {
+function limitLabel(limit: number | null | undefined, format: (value: number) => string): string {
+    if (limit === undefined) return NO_BREAK_SPACE;
     return limit === null ? 'no limit' : `of ${format(limit)}`;
 }

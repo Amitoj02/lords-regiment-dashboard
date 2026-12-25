@@ -1,0 +1,139 @@
+// The mobile layer pads every .panel; this one lays out its own edges.
+.cfg {
+    display: block;
+    margin-top: 16px;
+    padding: 0;
+    font-size: 13px;
+    color: var(--t-300);
+}
+
+.cfg-header {
+    flex-wrap: wrap;
+
+    .panel-title {
+        margin: 0;
+    }
+}
+
+.cfg-compared {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.cfg-lines {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+    padding: 14px 16px;
+    line-height: 1.55;
+
+    &:empty {
+        display: none;
+    }
+
+    p {
+        margin: 0;
+    }
+
+    hf-notice {
+        width: 100%;
+    }
+}
+
+.cfg-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    .cfg-lines:not(:empty) + & {
+        border-top: 1px solid var(--rule);
+    }
+}
+
+.cfg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding: 12px 16px;
+
+    & + & {
+        border-top: 1px solid var(--rule);
+    }
+}
+
+.cfg-about {
+    min-width: 0;
+    line-height: 1.5;
+}
+
+.cfg-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+}
+
+.cfg-title {
+    margin: 0 4px 0 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--t-100);
+    overflow-wrap: anywhere;
+}
+
+.cfg-file {
+    margin-top: 2px;
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+}
+
+.cfg-line {
+    margin-top: 2px;
+    font-size: 12.5px;
+}
+
+.cfg-draft {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 4px;
+
+    // It is higher than a line of text, and the lines keep their distance.
+    .btn {
+        margin-block: -5px;
+    }
+}
+
+.cfg-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.cfg-more {
+    display: flex;
+}
+
+.cfg-foot {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 1100px) {
+    .cfg-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cfg-actions {
+        justify-content: flex-start;
+    }
+}
