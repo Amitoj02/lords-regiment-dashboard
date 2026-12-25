@@ -1,10 +1,10 @@
 {
   "version": 1,
   "project": "lords-regiment-dashboard",
-  "lastSyncedCommit": "49529d66c98d31480f173af00b58d8ae94cfa1d5",
-  "lastSyncedAt": "2026-12-23T05:59:15Z",
-  "notesForNextSession": "T-0317 (with backend T-0310): staff list of hidden members on the roster, a self/staff fallback for profiles that are not public, and public members reads that skip the browser cache for 5 minutes after any MembersService write. PR #92, merged on 2026-12-23 for a deploy the same day. DEPLOY BY COMMIT SHA, and only once the Release run is green: the 2026-12-06 deploy of the backend half pulled the old image and still reported success (backend notes, T-0310).\n\nT-0318 (with backend T-0311): the Game Server page, live since deploy run 51259490164 on 2026-12-23. The config editor the owner is building goes in the Configuration panel of features/admin/game-server, already gated on configure_game_server.\n\nOwed: the POST-DEPLOY checks on T-0317 and T-0318 need someone signed in to production.\n\nT-0315 reached production with the 2026-09-25 deploy (run 36198553880), so it is deployed here now too.\n\nTHE ONE THING WORTH KNOWING: origin/fix/link-preview-logo-card holds a finished, never-merged fix (the crest, not banner.png, as the default unfurl card), filed there as T-0311, an id main had already given to likes and views. It is re-recorded here as T-0316 (backend T-0306). Merge its code, but resolve .blueframe/state.json by hand.\n\nUnchanged: migrating off @angular-devkit/build-angular to @angular/build is the honest fix that deletes the qs/uuid overrides block, and TypeScript 7 waits for the next Angular major. Locally the Angular CLI needs Node >= 22.22.3 (the cloud container ships 22.22.2), and Karma's Chrome needs --no-sandbox when running as root.",
-  "nextIdCounter": 319,
+  "lastSyncedCommit": "300e3490bcbd7b7bb1c817c4ce68ccce30d423e6",
+  "lastSyncedAt": "2026-12-25T18:56:34Z",
+  "notesForNextSession": "T-0319 (with backend T-0313): the config editor in the Game Server page's Configuration panel, in review on feat/game-server-configs in both repos, PR #94 and backend PR #111. Merge and deploy both together, by commit SHA and only once both Release runs are green. The editor comes from vendor/holdfast-config-builder-0.1.0.tgz; how to renew it is in CONTRIBUTING. npm run test:approval is new and runs in Chrome against the real API with a simulated game server; it is not part of CI.\n\nT-0317 (with backend T-0310): staff list of hidden members on the roster, a self/staff fallback for profiles that are not public, and public members reads that skip the browser cache for 5 minutes after any MembersService write. PR #92, merged on 2026-12-23 for a deploy the same day. DEPLOY BY COMMIT SHA, and only once the Release run is green: the 2026-12-06 deploy of the backend half pulled the old image and still reported success (backend notes, T-0310).\n\nT-0318 (with backend T-0311): the Game Server page, live since deploy run 51259490164 on 2026-12-23. The config editor the owner is building goes in the Configuration panel of features/admin/game-server, already gated on configure_game_server.\n\nOwed: the POST-DEPLOY checks on T-0317 and T-0318 need someone signed in to production.\n\nT-0315 reached production with the 2026-09-25 deploy (run 36198553880), so it is deployed here now too.\n\nTHE ONE THING WORTH KNOWING: origin/fix/link-preview-logo-card holds a finished, never-merged fix (the crest, not banner.png, as the default unfurl card), filed there as T-0311, an id main had already given to likes and views. It is re-recorded here as T-0316 (backend T-0306). Merge its code, but resolve .blueframe/state.json by hand.\n\nUnchanged: migrating off @angular-devkit/build-angular to @angular/build is the honest fix that deletes the qs/uuid overrides block, and TypeScript 7 waits for the next Angular major. Locally the Angular CLI needs Node >= 22.22.3 (the cloud container ships 22.22.2), and Karma's Chrome needs --no-sandbox when running as root.",
+  "nextIdCounter": 320,
   "connections": [],
   "tasks": [
     {
@@ -21418,6 +21418,97 @@
           "note": "landed on main; the owner asked for the merge and the production deploy together. The POST-DEPLOY checks are recorded by the next sync"
         }
       ]
+    },
+    {
+      "id": "T-0319",
+      "title": "Config editor on the Game Server page: list, edit, history, put and switch",
+      "summary": "Owner request 2026-12-23, the dashboard half of lords-dashboard-backend:T-0313. The Configuration panel of /app/game-server lists the configs, says which one the next start reads and what is waiting for it, copies, renames, hides and switches them. It stays when the hosting panel is silent, because drafts don't need it. Each config opens on a page of its own (features/admin/config-editor) with the visual editor from the package holdfast-config-builder, a history page with what every version changed, and a dialog that says what a put replaces before it happens. The editor is a React component in one file that is loaded only on that page and is installed from vendor/*.tgz, because the package is not on npm yet. Passwords stay marks in the page; showing one is a request of its own.",
+      "status": "review",
+      "type": "feature",
+      "size": "XL",
+      "sizeWeight": 8,
+      "area": "admin",
+      "feature": "game-server",
+      "subfeature": "config-editor",
+      "repo": "",
+      "paths": [
+        "src/app/features/admin/config-editor/",
+        "src/app/features/admin/game-server/",
+        "src/app/core/models/game-config.model.ts",
+        "src/app/core/services/game-config.service.ts",
+        "src/app/core/guards/configure-game-server.guard.ts",
+        "src/app/shared/components/app-shell/",
+        "src/app/shared/utils/keep-focus.ts",
+        "src/assets/images/maps/",
+        "e2e/",
+        "vendor/",
+        "angular.json",
+        "Dockerfile",
+        "nginx.conf",
+        "CONTRIBUTING.md"
+      ],
+      "dependsOn": [
+        "T-0318",
+        "lords-dashboard-backend:T-0313"
+      ],
+      "blocks": [],
+      "questions": [],
+      "testPlan": [
+        {
+          "desc": "unit: the panel in every state of a config, the editor page (saving, a newer draft, a put that fails or gets lost, passwords), the history and each dialog",
+          "status": "passed"
+        },
+        {
+          "desc": "npm run test:approval: the approval steps in Chrome at 1440 and 390 px against the real API with the simulated game server (12 of 12 passed)",
+          "status": "passed"
+        },
+        {
+          "desc": "format:check, lint, production build and test:ci (1,512 tests) green locally",
+          "status": "passed"
+        },
+        {
+          "desc": "POST-DEPLOY: an Admin opens a config from the Game Server page, saves a draft and finds it again after signing in the next day",
+          "status": "pending"
+        },
+        {
+          "desc": "POST-DEPLOY: a member with control_game_server but without configure_game_server sees no Configuration panel and is sent away from /app/game-server/configs/<id>",
+          "status": "pending"
+        }
+      ],
+      "regressionRisk": [
+        {
+          "desc": "vendor/holdfast-config-builder-0.1.0.tgz is built by hand from the package's repository. After a change there it needs a new version number, a new archive and a new checksum in package-lock.json (CONTRIBUTING). An archive that is replaced under the same number stays in npm's cache, and its style sheet in browsers for a month.",
+          "status": "open",
+          "notedAt": "2026-12-25T18:56:34Z"
+        },
+        {
+          "desc": "React ships inside the editor's file. It is loaded on the editor page only, but it is the one exception to 'no extra runtime dependencies' and needs its own updates.",
+          "status": "open",
+          "notedAt": "2026-12-25T18:56:34Z"
+        },
+        {
+          "desc": "hf-app-shell has a new input `fill` for pages that use the whole height. Pages without it must look as before.",
+          "status": "open",
+          "notedAt": "2026-12-25T18:56:34Z"
+        }
+      ],
+      "skippedByClaude": [
+        "Did not test on a real iPhone or in Safari itself, only in Playwright's WebKit, and not with a screen reader.",
+        "Did not repair what an accessibility check finds in the shared shell of the old pages (contrast, a missing main landmark, an unnamed Home button).",
+        "Did not publish the package: when it is on npm, the vendor folder can go and package.json can name a version."
+      ],
+      "lastTouchedCommit": "300e3490bcbd7b7bb1c817c4ce68ccce30d423e6",
+      "createdAt": "2026-12-25T18:56:34Z",
+      "updatedAt": "2026-12-25T18:56:34Z",
+      "history": [
+        {
+          "at": "2026-12-25T18:56:34Z",
+          "from": null,
+          "to": "review",
+          "by": "claude",
+          "note": "implemented and tested in the browser on feat/game-server-configs, PR #94; ships with backend T-0313 (PR #111) in one deploy run"
+        }
+      ]
     }
   ],
   "history": [
@@ -21500,6 +21591,11 @@
       "at": "2026-12-23T05:59:15Z",
       "by": "claude",
       "note": "T-0317 landed on main (PR #92), reconciled with T-0318"
+    },
+    {
+      "at": "2026-12-25T18:56:34Z",
+      "by": "claude",
+      "note": "T-0319 created and implemented: the config editor on the Game Server page (with backend T-0313)"
     }
   ]
 }
