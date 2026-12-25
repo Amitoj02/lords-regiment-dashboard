@@ -308,6 +308,16 @@ describe('ApplicationFormComponent (age confirmation)', () => {
         return ageConfirmRow().querySelector('a') as HTMLAnchorElement;
     }
 
+    /**
+     * A real click, but without the new tab it would open: that one sends the karma
+     * page to the background, where the specs after this one get no more frames.
+     */
+    function clickGuidelines(): void {
+        const link = guidelinesLink();
+        link.addEventListener('click', (event) => event.preventDefault(), { once: true });
+        link.click();
+    }
+
     function ageConfirm(): boolean {
         return component.form.get('ageConfirm')?.value;
     }
@@ -339,16 +349,14 @@ describe('ApplicationFormComponent (age confirmation)', () => {
         setup();
         expect(ageConfirm()).toBeFalse();
 
-        // target="_blank" keeps the karma page put, so this is a real click,
-        // not a simulated one.
-        guidelinesLink().click();
+        clickGuidelines();
         fixture.detectChanges();
         expect(ageConfirm()).toBeFalse();
 
         // …and the same holds in the other direction: a confirmed applicant
         // reading the guidelines must not silently un-confirm.
         component.form.get('ageConfirm')?.setValue(true);
-        guidelinesLink().click();
+        clickGuidelines();
         fixture.detectChanges();
         expect(ageConfirm()).toBeTrue();
     });
@@ -363,7 +371,7 @@ describe('ApplicationFormComponent (age confirmation)', () => {
         const seen = jasmine.createSpy('label click');
         labelEl().addEventListener('click', seen);
 
-        guidelinesLink().click();
+        clickGuidelines();
         expect(seen).not.toHaveBeenCalled();
     });
 
@@ -386,7 +394,7 @@ describe('ApplicationFormComponent (age confirmation)', () => {
             skillsToImprove: 'Melee',
         });
 
-        guidelinesLink().click();
+        clickGuidelines();
         fixture.detectChanges();
 
         expect(component.form.get('inGameName')?.value).toBe('Rhett_Asher');
