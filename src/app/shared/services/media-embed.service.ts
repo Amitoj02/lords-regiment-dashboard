@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { environment } from '../../../environments/environment';
+import { pathPart } from '../../core/services/path-part';
 
 export type MediaEmbedKind = 'youtube' | 'medaltv' | 'image' | 'video' | 'link';
 
@@ -65,7 +66,7 @@ export class MediaEmbedService {
                 safeUrl: this.trust(`https://medal.tv/clip/${medalId}/embed`),
                 // Medal thumbnails are signed/expiring and not CORS-enabled, so the
                 // poster comes from the backend proxy (stable, same-origin URL).
-                posterUrl: `${environment.apiBaseUrl}/gallery/media/medal/${medalId}/thumbnail`,
+                posterUrl: `${environment.apiBaseUrl}/gallery/media/medal/${pathPart(medalId)}/thumbnail`,
             };
         }
 

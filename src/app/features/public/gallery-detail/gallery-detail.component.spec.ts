@@ -1,6 +1,9 @@
+import { provideHttpClient, withXhr } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { GalleryItem } from '../../../core/models/gallery.model';
 import { GalleryLikeState, GalleryService } from '../../../core/services/gallery.service';
@@ -284,5 +287,27 @@ describe('GalleryDetailComponent — likes + views (T-0311)', () => {
         expect(component.liked).toBe(false);
         expect(component.notFound).toBe(false);
         expect(toast.error).not.toHaveBeenCalled();
+    });
+});
+
+describe('GalleryDetailComponent, with an odd id in the address', () => {
+    it('asks for a gallery item all the same', async () => {
+        TestBed.configureTestingModule({
+            declarations: [GalleryDetailComponent],
+            providers: [
+                provideHttpClient(withXhr()),
+                provideHttpClientTesting(),
+                provideRouter([{ path: 'gallery/:id', component: GalleryDetailComponent }]),
+                { provide: RegimentService, useValue: { getProfile: () => of(null) } },
+            ],
+            schemas: [NO_ERRORS_SCHEMA],
+        });
+        const harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl('/gallery/..%2Fa%3Fb');
+
+        const { request } = TestBed.inject(HttpTestingController).expectOne(() => true);
+        // What the browser makes of it, which is what counts.
+        const asked = new URL(request.url, 'https://example.org').pathname;
+        expect(asked).toBe('/api/gallery/..%2Fa%3Fb');
     });
 });

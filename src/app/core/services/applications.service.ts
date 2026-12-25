@@ -16,6 +16,7 @@ import {
     Application,
     MyApplication,
 } from '../models/application.model';
+import { pathPart } from './path-part';
 
 /** Payload for the public recruitment intake (POST /applications). */
 export interface CreateApplicationPayload {
@@ -49,7 +50,9 @@ export class ApplicationsService {
     }
 
     getById(id: string): Observable<Application> {
-        return this.http.get<ApiApplication>(`${this.base}/${id}`).pipe(map(mapApplication));
+        return this.http
+            .get<ApiApplication>(`${this.base}/${pathPart(id)}`)
+            .pipe(map(mapApplication));
     }
 
     /**
@@ -91,14 +94,14 @@ export class ApplicationsService {
     /** Permanently block the applicant behind an application from re-applying. */
     blockApplicant(id: string, reason?: string): Observable<Application> {
         return this.http
-            .post<ApiApplication>(`${this.base}/${id}/block`, { reason })
+            .post<ApiApplication>(`${this.base}/${pathPart(id)}/block`, { reason })
             .pipe(map(mapApplication));
     }
 
     /** Re-enable a previously blocked applicant. */
     unblockApplicant(id: string): Observable<Application> {
         return this.http
-            .post<ApiApplication>(`${this.base}/${id}/unblock`, {})
+            .post<ApiApplication>(`${this.base}/${pathPart(id)}/unblock`, {})
             .pipe(map(mapApplication));
     }
 
@@ -108,7 +111,9 @@ export class ApplicationsService {
      */
     approve(id: string, userMessage?: string): Observable<Application> {
         return this.http
-            .post<ApiApplication>(`${this.base}/${id}/approve`, { discordDmMessage: userMessage })
+            .post<ApiApplication>(`${this.base}/${pathPart(id)}/approve`, {
+                discordDmMessage: userMessage,
+            })
             .pipe(map(mapApplication));
     }
 
@@ -124,7 +129,7 @@ export class ApplicationsService {
      */
     decline(id: string, note?: string, userMessage?: string): Observable<Application> {
         return this.http
-            .post<ApiApplication>(`${this.base}/${id}/decline`, {
+            .post<ApiApplication>(`${this.base}/${pathPart(id)}/decline`, {
                 note,
                 discordDmMessage: userMessage,
             })
@@ -137,7 +142,7 @@ export class ApplicationsService {
      */
     hold(id: string, note?: string, userMessage?: string): Observable<Application> {
         return this.http
-            .post<ApiApplication>(`${this.base}/${id}/hold`, {
+            .post<ApiApplication>(`${this.base}/${pathPart(id)}/hold`, {
                 note,
                 discordDmMessage: userMessage,
             })

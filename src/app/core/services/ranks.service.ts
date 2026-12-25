@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import { ApiRank, mapRank } from '../models/api.model';
 import { Rank } from '../models/member.model';
 import { LinkDiscordResult, toLinkResult } from './link-discord-result';
+import { pathPart } from './path-part';
 
 export interface RankPayload {
     name?: string;
@@ -28,11 +29,11 @@ export class RanksService {
     }
 
     update(id: string, payload: RankPayload): Observable<Rank> {
-        return this.http.patch<ApiRank>(`${this.base}/${id}`, payload).pipe(map(mapRank));
+        return this.http.patch<ApiRank>(`${this.base}/${pathPart(id)}`, payload).pipe(map(mapRank));
     }
 
     delete(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.base}/${id}`);
+        return this.http.delete<void>(`${this.base}/${pathPart(id)}`);
     }
 
     /** Reorder the ladder: `order` is rank ids top → bottom (precedence 1..N). */
@@ -48,14 +49,17 @@ export class RanksService {
         discordRoleName?: string,
     ): Observable<LinkDiscordResult<Rank>> {
         return this.http
-            .post<ApiRank>(`${this.base}/${id}/link-discord`, { discordRoleId, discordRoleName })
+            .post<ApiRank>(`${this.base}/${pathPart(id)}/link-discord`, {
+                discordRoleId,
+                discordRoleName,
+            })
             .pipe(map(toLinkResult(mapRank)));
     }
 
     /** An unlink is a re-link to nothing, so it queues a run too — holders LOSE the role. */
     unlinkDiscord(id: string): Observable<LinkDiscordResult<Rank>> {
         return this.http
-            .post<ApiRank>(`${this.base}/${id}/unlink-discord`, {})
+            .post<ApiRank>(`${this.base}/${pathPart(id)}/unlink-discord`, {})
             .pipe(map(toLinkResult(mapRank)));
     }
 }
