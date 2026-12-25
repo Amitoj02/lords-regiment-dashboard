@@ -1,10 +1,10 @@
 {
   "version": 1,
   "project": "lords-regiment-dashboard",
-  "lastSyncedCommit": "300e3490bcbd7b7bb1c817c4ce68ccce30d423e6",
-  "lastSyncedAt": "2026-12-25T18:56:34Z",
-  "notesForNextSession": "T-0319 (with backend T-0313): the config editor in the Game Server page's Configuration panel, in review on feat/game-server-configs in both repos, PR #94 and backend PR #111. Merge and deploy both together, by commit SHA and only once both Release runs are green. The editor comes from vendor/holdfast-config-builder-0.1.0.tgz; how to renew it is in CONTRIBUTING. npm run test:approval is new and runs in Chrome against the real API with a simulated game server; it is not part of CI.\n\nT-0317 (with backend T-0310): staff list of hidden members on the roster, a self/staff fallback for profiles that are not public, and public members reads that skip the browser cache for 5 minutes after any MembersService write. PR #92, merged on 2026-12-23 for a deploy the same day. DEPLOY BY COMMIT SHA, and only once the Release run is green: the 2026-12-06 deploy of the backend half pulled the old image and still reported success (backend notes, T-0310).\n\nT-0318 (with backend T-0311): the Game Server page, live since deploy run 51259490164 on 2026-12-23. The config editor the owner is building goes in the Configuration panel of features/admin/game-server, already gated on configure_game_server.\n\nOwed: the POST-DEPLOY checks on T-0317 and T-0318 need someone signed in to production.\n\nT-0315 reached production with the 2026-09-25 deploy (run 36198553880), so it is deployed here now too.\n\nTHE ONE THING WORTH KNOWING: origin/fix/link-preview-logo-card holds a finished, never-merged fix (the crest, not banner.png, as the default unfurl card), filed there as T-0311, an id main had already given to likes and views. It is re-recorded here as T-0316 (backend T-0306). Merge its code, but resolve .blueframe/state.json by hand.\n\nUnchanged: migrating off @angular-devkit/build-angular to @angular/build is the honest fix that deletes the qs/uuid overrides block, and TypeScript 7 waits for the next Angular major. Locally the Angular CLI needs Node >= 22.22.3 (the cloud container ships 22.22.2), and Karma's Chrome needs --no-sandbox when running as root.",
-  "nextIdCounter": 320,
+  "lastSyncedCommit": "72f61ad0a431a5e8b9398f26ff316742ef0e8d41",
+  "lastSyncedAt": "2026-12-25T22:00:43Z",
+  "notesForNextSession": "T-0320 (with backend T-0314): every value that goes into an address of the API is encoded with pathPart(), and lint makes sure of it. On the same branch and PR as the config editor.\n\nT-0319 (with backend T-0313): the config editor in the Game Server page's Configuration panel, in review on feat/game-server-configs in both repos, PR #94 and backend PR #111. Merge and deploy both together, by commit SHA and only once both Release runs are green. The editor comes from vendor/holdfast-config-builder-0.1.1.tgz; how to renew it is in CONTRIBUTING. npm run test:approval is new and runs in Chrome against the real API with a simulated game server; it is not part of CI.\n\nT-0317 (with backend T-0310): staff list of hidden members on the roster, a self/staff fallback for profiles that are not public, and public members reads that skip the browser cache for 5 minutes after any MembersService write. PR #92, merged on 2026-12-23 for a deploy the same day. DEPLOY BY COMMIT SHA, and only once the Release run is green: the 2026-12-06 deploy of the backend half pulled the old image and still reported success (backend notes, T-0310).\n\nT-0318 (with backend T-0311): the Game Server page, live since deploy run 51259490164 on 2026-12-23. The config editor the owner is building goes in the Configuration panel of features/admin/game-server, already gated on configure_game_server.\n\nOwed: the POST-DEPLOY checks on T-0317 and T-0318 need someone signed in to production.\n\nT-0315 reached production with the 2026-09-25 deploy (run 36198553880), so it is deployed here now too.\n\nTHE ONE THING WORTH KNOWING: origin/fix/link-preview-logo-card holds a finished, never-merged fix (the crest, not banner.png, as the default unfurl card), filed there as T-0311, an id main had already given to likes and views. It is re-recorded here as T-0316 (backend T-0306). Merge its code, but resolve .blueframe/state.json by hand.\n\nUnchanged: migrating off @angular-devkit/build-angular to @angular/build is the honest fix that deletes the qs/uuid overrides block, and TypeScript 7 waits for the next Angular major. Locally the Angular CLI needs Node >= 22.22.3 (the cloud container ships 22.22.2), and Karma's Chrome needs --no-sandbox when running as root.",
+  "nextIdCounter": 321,
   "connections": [],
   "tasks": [
     {
@@ -21463,7 +21463,7 @@
           "status": "passed"
         },
         {
-          "desc": "format:check, lint, production build and test:ci (1,512 tests) green locally",
+          "desc": "format:check, lint, production build and test:ci (1,524 tests) green locally",
           "status": "passed"
         },
         {
@@ -21477,7 +21477,7 @@
       ],
       "regressionRisk": [
         {
-          "desc": "vendor/holdfast-config-builder-0.1.0.tgz is built by hand from the package's repository. After a change there it needs a new version number, a new archive and a new checksum in package-lock.json (CONTRIBUTING). An archive that is replaced under the same number stays in npm's cache, and its style sheet in browsers for a month.",
+          "desc": "vendor/holdfast-config-builder-<version>.tgz is built by hand from the package's repository. After a change there it needs a new version number, a new archive and a new checksum in package-lock.json (CONTRIBUTING). An archive that is replaced under the same number stays in npm's cache, and its style sheet in browsers for a month.",
           "status": "open",
           "notedAt": "2026-12-25T18:56:34Z"
         },
@@ -21497,9 +21497,9 @@
         "Did not repair what an accessibility check finds in the shared shell of the old pages (contrast, a missing main landmark, an unnamed Home button).",
         "Did not publish the package: when it is on npm, the vendor folder can go and package.json can name a version."
       ],
-      "lastTouchedCommit": "300e3490bcbd7b7bb1c817c4ce68ccce30d423e6",
+      "lastTouchedCommit": "72f61ad0a431a5e8b9398f26ff316742ef0e8d41",
       "createdAt": "2026-12-25T18:56:34Z",
-      "updatedAt": "2026-12-25T18:56:34Z",
+      "updatedAt": "2026-12-25T22:00:43Z",
       "history": [
         {
           "at": "2026-12-25T18:56:34Z",
@@ -21507,6 +21507,69 @@
           "to": "review",
           "by": "claude",
           "note": "implemented and tested in the browser on feat/game-server-configs, PR #94; ships with backend T-0313 (PR #111) in one deploy run"
+        },
+        {
+          "at": "2026-12-25T22:00:43Z",
+          "from": "review",
+          "to": "review",
+          "by": "claude",
+          "note": "takes 0.1.1 of the package; ids in addresses are encoded (T-0320)"
+        }
+      ]
+    },
+    {
+      "id": "T-0320",
+      "title": "Keep every value one part of its address",
+      "summary": "On the same branch as T-0319. Every value that a service puts into an address of the API now goes through pathPart() (core/services/path-part.ts), and a lint rule refuses template strings that put one into an address of the API without it.",
+      "status": "review",
+      "type": "bug",
+      "size": "S",
+      "sizeWeight": 2,
+      "area": "platform",
+      "feature": "api-clients",
+      "subfeature": "addresses",
+      "repo": "",
+      "paths": [
+        "src/app/core/services/path-part.ts",
+        "src/app/core/services/",
+        "src/app/features/admin/config-editor/",
+        "eslint.config.js"
+      ],
+      "dependsOn": [],
+      "blocks": [],
+      "questions": [],
+      "testPlan": [
+        {
+          "desc": "unit: pathPart encodes what would end a part of an address and replaces . and .., and the gallery page asks for an odd id as one part",
+          "status": "passed"
+        },
+        {
+          "desc": "lint fails when a value goes into an address without pathPart",
+          "status": "passed"
+        },
+        {
+          "desc": "POST-DEPLOY: open a gallery item, a profile and an event from a link in Discord. All three load",
+          "status": "pending"
+        }
+      ],
+      "regressionRisk": [
+        {
+          "desc": "The lint rule knows template strings with this.base or apiBaseUrl in them. An address that is put together in another way has to call pathPart by itself.",
+          "status": "open",
+          "notedAt": "2026-12-25T22:00:43Z"
+        }
+      ],
+      "skippedByClaude": [],
+      "lastTouchedCommit": "72f61ad0a431a5e8b9398f26ff316742ef0e8d41",
+      "createdAt": "2026-12-25T22:00:43Z",
+      "updatedAt": "2026-12-25T22:00:43Z",
+      "history": [
+        {
+          "at": "2026-12-25T22:00:43Z",
+          "from": null,
+          "to": "review",
+          "by": "claude",
+          "note": "on feat/game-server-configs, PR #94; backend T-0314 is its other half"
         }
       ]
     }
@@ -21596,6 +21659,11 @@
       "at": "2026-12-25T18:56:34Z",
       "by": "claude",
       "note": "T-0319 created and implemented: the config editor on the Game Server page (with backend T-0313)"
+    },
+    {
+      "at": "2026-12-25T22:00:43Z",
+      "by": "claude",
+      "note": "T-0319 takes 0.1.1 of its package; T-0320 created and implemented (with backend T-0314)"
     }
   ]
 }
