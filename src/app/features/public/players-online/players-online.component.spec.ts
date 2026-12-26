@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { GameServerPlayers } from '../../../core/models/game-server.model';
-import { PublicGameServerService } from '../../../core/services/public-game-server.service';
+import { PlayersOnlineService } from '../../../core/services/players-online.service';
 import { PlayersOnlineComponent } from './players-online.component';
 
 describe('PlayersOnlineComponent (T-0321)', () => {
@@ -17,7 +17,7 @@ describe('PlayersOnlineComponent (T-0321)', () => {
         getPlayers = jasmine.createSpy('getPlayers').and.callFake(() => answer());
         TestBed.configureTestingModule({
             declarations: [PlayersOnlineComponent],
-            providers: [{ provide: PublicGameServerService, useValue: { getPlayers } }],
+            providers: [{ provide: PlayersOnlineService, useValue: { getPlayers } }],
         });
         fixture = TestBed.createComponent(PlayersOnlineComponent);
     });

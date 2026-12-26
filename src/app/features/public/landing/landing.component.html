@@ -35,8 +35,11 @@
         </div>
 
         <!-- Not one of the figures below: those are about the regiment and can be
-             switched off, this is about right now. -->
+             switched off, this is about right now. Guests don't get to see it, and
+             nothing asks the API for it on their behalf (T-0322). -->
+        @if (signedIn) {
         <hf-players-online></hf-players-online>
+        }
 
         <!-- The figures sit BELOW the command, not between it and the copy it
              acts on. Each is independently droppable: a regiment with no
