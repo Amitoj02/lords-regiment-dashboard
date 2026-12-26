@@ -34,9 +34,11 @@ describe('game server figures (T-0318)', () => {
             diskLimitBytes: 20 * GIB,
             networkRxBytes: null,
             networkTxBytes: null,
+            players: { online: 0, max: 150 },
         } as GameServerStatus;
 
         expect(figuresOf(status)).toEqual([
+            { label: 'Players', value: '0', foot: 'of 150' },
             { label: 'Uptime', value: '—', foot: '' },
             { label: 'CPU', value: '12.35%', foot: 'no limit' },
             { label: 'Memory', value: '—', foot: 'of 4 GiB' },
@@ -49,6 +51,7 @@ describe('game server figures (T-0318)', () => {
     it('claims no limit before the first status is there, but keeps the room for one', () => {
         const space = '\u00a0';
         expect(figuresOf({})).toEqual([
+            { label: 'Players', value: '—', foot: space },
             { label: 'Uptime', value: '—', foot: '' },
             { label: 'CPU', value: '—', foot: space },
             { label: 'Memory', value: '—', foot: space },
@@ -56,5 +59,11 @@ describe('game server figures (T-0318)', () => {
             { label: 'Network in', value: '—', foot: '' },
             { label: 'Network out', value: '—', foot: '' },
         ]);
+    });
+
+    it('does not know the players of a server that is off, or from an older API', () => {
+        const unknown = { label: 'Players', value: '—', foot: '\u00a0' };
+        expect(figuresOf({ players: null })[0]).toEqual(unknown);
+        expect(figuresOf({ uptimeMs: 1 })[0]).toEqual(unknown);
     });
 });

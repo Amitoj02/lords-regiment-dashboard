@@ -1,10 +1,10 @@
 {
   "version": 1,
   "project": "lords-regiment-dashboard",
-  "lastSyncedCommit": "72f61ad0a431a5e8b9398f26ff316742ef0e8d41",
-  "lastSyncedAt": "2026-12-25T22:00:43Z",
-  "notesForNextSession": "T-0320 (with backend T-0314): every value that goes into an address of the API is encoded with pathPart(), and lint makes sure of it. On the same branch and PR as the config editor.\n\nT-0319 (with backend T-0313): the config editor in the Game Server page's Configuration panel, in review on feat/game-server-configs in both repos, PR #94 and backend PR #111. Merge and deploy both together, by commit SHA and only once both Release runs are green. The editor comes from vendor/holdfast-config-builder-0.1.1.tgz; how to renew it is in CONTRIBUTING. npm run test:approval is new and runs in Chrome against the real API with a simulated game server; it is not part of CI.\n\nT-0317 (with backend T-0310): staff list of hidden members on the roster, a self/staff fallback for profiles that are not public, and public members reads that skip the browser cache for 5 minutes after any MembersService write. PR #92, merged on 2026-12-23 for a deploy the same day. DEPLOY BY COMMIT SHA, and only once the Release run is green: the 2026-12-06 deploy of the backend half pulled the old image and still reported success (backend notes, T-0310).\n\nT-0318 (with backend T-0311): the Game Server page, live since deploy run 51259490164 on 2026-12-23. The config editor the owner is building goes in the Configuration panel of features/admin/game-server, already gated on configure_game_server.\n\nOwed: the POST-DEPLOY checks on T-0317 and T-0318 need someone signed in to production.\n\nT-0315 reached production with the 2026-09-25 deploy (run 36198553880), so it is deployed here now too.\n\nTHE ONE THING WORTH KNOWING: origin/fix/link-preview-logo-card holds a finished, never-merged fix (the crest, not banner.png, as the default unfurl card), filed there as T-0311, an id main had already given to likes and views. It is re-recorded here as T-0316 (backend T-0306). Merge its code, but resolve .blueframe/state.json by hand.\n\nUnchanged: migrating off @angular-devkit/build-angular to @angular/build is the honest fix that deletes the qs/uuid overrides block, and TypeScript 7 waits for the next Angular major. Locally the Angular CLI needs Node >= 22.22.3 (the cloud container ships 22.22.2), and Karma's Chrome needs --no-sandbox when running as root.",
-  "nextIdCounter": 321,
+  "lastSyncedCommit": "9e585d603184e4468470223116d514e5e46f57b4",
+  "lastSyncedAt": "2026-12-26T00:36:05Z",
+  "notesForNextSession": "T-0321 (with backend T-0315): the home page says how many players are on the game server right now, and the Game Server page has it as a tile. On feat/players-online, not live yet. It shows nothing until the API knows the number, so either half can be deployed first.\n\nT-0320 (with backend T-0314): every value that goes into an address of the API is encoded with pathPart(), and lint makes sure of it. Live since deploy run 51858368771 on 2026-12-25.\n\nT-0319 (with backend T-0313): the config editor in the Game Server page's Configuration panel, live since deploy run 51858368771 on 2026-12-25 (PR #94 and backend PR #111). The editor comes from vendor/holdfast-config-builder-0.1.1.tgz; how to renew it is in CONTRIBUTING. npm run test:approval is new and runs in Chrome against the real API with a simulated game server; it is not part of CI.\n\nT-0317 (with backend T-0310): staff list of hidden members on the roster, a self/staff fallback for profiles that are not public, and public members reads that skip the browser cache for 5 minutes after any MembersService write. PR #92, merged on 2026-12-23 for a deploy the same day. DEPLOY BY COMMIT SHA, and only once the Release run is green: the 2026-12-06 deploy of the backend half pulled the old image and still reported success (backend notes, T-0310).\n\nT-0318 (with backend T-0311): the Game Server page, live since deploy run 51259490164 on 2026-12-23. The config editor the owner is building goes in the Configuration panel of features/admin/game-server, already gated on configure_game_server.\n\nOwed: the POST-DEPLOY checks on T-0317 and T-0318 need someone signed in to production.\n\nT-0315 reached production with the 2026-09-25 deploy (run 36198553880), so it is deployed here now too.\n\nTHE ONE THING WORTH KNOWING: origin/fix/link-preview-logo-card holds a finished, never-merged fix (the crest, not banner.png, as the default unfurl card), filed there as T-0311, an id main had already given to likes and views. It is re-recorded here as T-0316 (backend T-0306). Merge its code, but resolve .blueframe/state.json by hand.\n\nUnchanged: migrating off @angular-devkit/build-angular to @angular/build is the honest fix that deletes the qs/uuid overrides block, and TypeScript 7 waits for the next Angular major. Locally the Angular CLI needs Node >= 22.22.3 (the cloud container ships 22.22.2), and Karma's Chrome needs --no-sandbox when running as root.",
+  "nextIdCounter": 322,
   "connections": [],
   "tasks": [
     {
@@ -21423,7 +21423,7 @@
       "id": "T-0319",
       "title": "Config editor on the Game Server page: list, edit, history, put and switch",
       "summary": "Owner request 2026-12-23, the dashboard half of lords-dashboard-backend:T-0313. The Configuration panel of /app/game-server lists the configs, says which one the next start reads and what is waiting for it, copies, renames, hides and switches them. It stays when the hosting panel is silent, because drafts don't need it. Each config opens on a page of its own (features/admin/config-editor) with the visual editor from the package holdfast-config-builder, a history page with what every version changed, and a dialog that says what a put replaces before it happens. The editor is a React component in one file that is loaded only on that page and is installed from vendor/*.tgz, because the package is not on npm yet. Passwords stay marks in the page; showing one is a request of its own.",
-      "status": "review",
+      "status": "deployed",
       "type": "feature",
       "size": "XL",
       "sizeWeight": 8,
@@ -21497,9 +21497,9 @@
         "Did not repair what an accessibility check finds in the shared shell of the old pages (contrast, a missing main landmark, an unnamed Home button).",
         "Did not publish the package: when it is on npm, the vendor folder can go and package.json can name a version."
       ],
-      "lastTouchedCommit": "72f61ad0a431a5e8b9398f26ff316742ef0e8d41",
+      "lastTouchedCommit": "22e1921fb8527bf6fba35e991fc7803bd3b0c795",
       "createdAt": "2026-12-25T18:56:34Z",
-      "updatedAt": "2026-12-25T22:00:43Z",
+      "updatedAt": "2026-12-25T22:41:05Z",
       "history": [
         {
           "at": "2026-12-25T18:56:34Z",
@@ -21514,6 +21514,13 @@
           "to": "review",
           "by": "claude",
           "note": "takes 0.1.1 of the package; ids in addresses are encoded (T-0320)"
+        },
+        {
+          "at": "2026-12-25T22:41:05Z",
+          "from": "review",
+          "to": "deployed",
+          "by": "claude",
+          "note": "landed on main via 22e1921 (PR #94), live since deploy run 51858368771 on 2026-12-25"
         }
       ]
     },
@@ -21521,7 +21528,7 @@
       "id": "T-0320",
       "title": "Keep every value one part of its address",
       "summary": "On the same branch as T-0319. Every value that a service puts into an address of the API now goes through pathPart() (core/services/path-part.ts), and a lint rule refuses template strings that put one into an address of the API without it.",
-      "status": "review",
+      "status": "deployed",
       "type": "bug",
       "size": "S",
       "sizeWeight": 2,
@@ -21548,7 +21555,11 @@
           "status": "passed"
         },
         {
-          "desc": "POST-DEPLOY: open a gallery item, a profile and an event from a link in Discord. All three load",
+          "desc": "POST-DEPLOY: a gallery item, a profile and the roster, opened directly on the live site in Chrome, load (2026-12-25)",
+          "status": "passed"
+        },
+        {
+          "desc": "POST-DEPLOY: open an event from a link. There was no public one on the day of the deploy",
           "status": "pending"
         }
       ],
@@ -21560,9 +21571,9 @@
         }
       ],
       "skippedByClaude": [],
-      "lastTouchedCommit": "72f61ad0a431a5e8b9398f26ff316742ef0e8d41",
+      "lastTouchedCommit": "22e1921fb8527bf6fba35e991fc7803bd3b0c795",
       "createdAt": "2026-12-25T22:00:43Z",
-      "updatedAt": "2026-12-25T22:00:43Z",
+      "updatedAt": "2026-12-25T22:41:05Z",
       "history": [
         {
           "at": "2026-12-25T22:00:43Z",
@@ -21570,6 +21581,80 @@
           "to": "review",
           "by": "claude",
           "note": "on feat/game-server-configs, PR #94; backend T-0314 is its other half"
+        },
+        {
+          "at": "2026-12-25T22:41:05Z",
+          "from": "review",
+          "to": "deployed",
+          "by": "claude",
+          "note": "landed on main via 22e1921 (PR #94), live since deploy run 51858368771 on 2026-12-25"
+        }
+      ]
+    },
+    {
+      "id": "T-0321",
+      "title": "How many players are on the game server",
+      "summary": "The home page tells every visitor how many players are on the regiment's server right now, below \"Apply to Join\" (hf-players-online). It asks every 30 seconds while the tab is visible, and shows nothing while the number isn't known: the server is off, it publishes no figures, or the API is older. An empty server is a known 0. The Game Server page has the same number as its first tile.",
+      "status": "review",
+      "type": "feature",
+      "size": "S",
+      "sizeWeight": 2,
+      "area": "public",
+      "feature": "landing",
+      "subfeature": "players-online",
+      "repo": "",
+      "paths": [
+        "src/app/features/public/players-online/",
+        "src/app/core/services/public-game-server.service.ts",
+        "src/app/core/models/game-server.model.ts",
+        "src/app/features/public/landing/landing.component.html",
+        "src/app/features/admin/game-server/game-server-figures.util.ts"
+      ],
+      "dependsOn": [
+        "lords-dashboard-backend:T-0315"
+      ],
+      "blocks": [],
+      "questions": [],
+      "testPlan": [
+        {
+          "desc": "unit: follows the number, tells an empty server from an unknown one, asks for nothing in a hidden tab, and stops when the visitor leaves the page",
+          "status": "passed"
+        },
+        {
+          "desc": "unit: the staff tile shows a dash for a server that is off and for an older API",
+          "status": "passed"
+        },
+        {
+          "desc": "in Chrome at 1440, 768, 390 and 320 px: one line, no sideways scrolling, and no gap where the line would be while the number isn't known",
+          "status": "passed"
+        },
+        {
+          "desc": "npm run test:approval",
+          "status": "passed"
+        },
+        {
+          "desc": "POST-DEPLOY: the home page shows the line while the server runs",
+          "status": "pending"
+        }
+      ],
+      "regressionRisk": [
+        {
+          "desc": "The first download is 20 bytes below its budget of 620 kB, as it was before. One more RxJS operator in a public page that nothing else uses is enough to go over it: fromEvent did, so the component listens with HostListener.",
+          "status": "open",
+          "notedAt": "2026-12-26T00:36:05Z"
+        }
+      ],
+      "skippedByClaude": [],
+      "lastTouchedCommit": "9e585d603184e4468470223116d514e5e46f57b4",
+      "createdAt": "2026-12-26T00:36:05Z",
+      "updatedAt": "2026-12-26T00:36:05Z",
+      "history": [
+        {
+          "at": "2026-12-26T00:36:05Z",
+          "from": null,
+          "to": "review",
+          "by": "claude",
+          "note": "implemented on feat/players-online; backend T-0315 is its other half"
         }
       ]
     }
@@ -21664,6 +21749,16 @@
       "at": "2026-12-25T22:00:43Z",
       "by": "claude",
       "note": "T-0319 takes 0.1.1 of its package; T-0320 created and implemented (with backend T-0314)"
+    },
+    {
+      "at": "2026-12-25T22:41:05Z",
+      "by": "claude",
+      "note": "T-0319 and T-0320 landed on main (PR #94) and are live since deploy run 51858368771 on 2026-12-25"
+    },
+    {
+      "at": "2026-12-26T00:36:05Z",
+      "by": "claude",
+      "note": "T-0321 created and implemented (with backend T-0315)"
     }
   ]
 }

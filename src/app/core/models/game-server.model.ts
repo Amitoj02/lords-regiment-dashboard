@@ -51,6 +51,14 @@ export interface GameServerConfigStatus {
     revision?: string;
 }
 
+/** How full the server is. */
+export interface GameServerPlayers {
+    /** Everybody connected: playing, loading or waiting in the queue. */
+    online: number;
+    /** How many can play at the same time. */
+    max: number;
+}
+
 export interface GameServerStatus {
     availability: GameServerAvailability;
     /** Why the server cannot be seen, worded for the reader. Null when it can. */
@@ -82,6 +90,9 @@ export interface GameServerStatus {
     diskLimitBytes: number | null;
     networkRxBytes: number | null;
     networkTxBytes: number | null;
+
+    /** Null unless the server runs and publishes its numbers. An older API leaves it out. */
+    players?: GameServerPlayers | null;
 
     /** Null when nobody has looked at the files yet. An older API leaves it out. */
     config?: GameServerConfigStatus | null;

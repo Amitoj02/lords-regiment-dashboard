@@ -1,0 +1,14 @@
+@if (players) {
+<p class="players-online">
+    <span
+        class="status-dot players-dot"
+        [class.players-dot--on]="players.online > 0"
+        aria-hidden="true"
+    ></span>
+    <span
+        >Our server:
+        <strong class="players-count">{{ players.online }} of {{ players.max }}</strong> players
+        online</span
+    >
+</p>
+}

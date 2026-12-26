@@ -1,0 +1,26 @@
+.players-online {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    margin: 20px 0 0;
+    font-size: 13.5px;
+    color: var(--t-200);
+    // It stands on the banner, which the admin chooses and can leave as bright as it is.
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.65);
+}
+
+.players-count {
+    font-weight: 600;
+    color: var(--t-100);
+    // The digits keep their width, so the line does not twitch when the number changes.
+    font-variant-numeric: lining-nums tabular-nums;
+}
+
+.players-dot {
+    background: var(--status-offline);
+
+    &--on {
+        background: var(--status-online);
+    }
+}
