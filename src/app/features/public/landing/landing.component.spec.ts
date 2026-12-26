@@ -204,6 +204,32 @@ describe('LandingComponent (auth-aware hero CTA)', () => {
         expect(auth.applyToJoin).toHaveBeenCalled();
     });
 
+    describe('players online (T-0322)', () => {
+        /** The element asks the API by itself, so for a guest it must not even be there. */
+        const isThere = () => {
+            fixture.detectChanges();
+            return !!fixture.nativeElement.querySelector('hf-players-online');
+        };
+
+        it('is left out for a guest', () => {
+            expect(isThere()).toBeFalse();
+        });
+
+        it('is there for everybody who is signed in, enrolled or not', () => {
+            for (const isMember of [true, false]) {
+                auth.currentUser.set(makeUser(isMember));
+                expect(isThere()).toBeTrue();
+            }
+        });
+
+        it('goes away when the session ends on the page', () => {
+            auth.currentUser.set(makeUser(true));
+            expect(isThere()).toBeTrue();
+            auth.currentUser.set(null);
+            expect(isThere()).toBeFalse();
+        });
+    });
+
     describe('Discord panel CTA (T-0234)', () => {
         /** The sidebar "Join the … Server" anchor, or null when absent. */
         function discordCta(): HTMLAnchorElement | null {

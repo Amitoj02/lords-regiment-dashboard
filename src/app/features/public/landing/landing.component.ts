@@ -109,6 +109,10 @@ export class LandingComponent implements OnInit {
         return this.auth.isStaff() ? 'Go to Dashboard' : 'View My Profile';
     }
 
+    get signedIn(): boolean {
+        return this.auth.isAuthenticated();
+    }
+
     ngOnInit(): void {
         this.eventsService
             .getAll()

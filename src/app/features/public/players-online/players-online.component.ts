@@ -9,15 +9,16 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, catchError, of, switchMap, timer } from 'rxjs';
 import { GameServerPlayers } from '../../../core/models/game-server.model';
-import { PublicGameServerService } from '../../../core/services/public-game-server.service';
+import { PlayersOnlineService } from '../../../core/services/players-online.service';
 
 /** Often enough to call it "now". */
 const POLL_MS = 30_000;
 
 /**
- * How many players are on the regiment's game server right now (T-0321), for every
- * visitor. It shows nothing at all while that is not known: a server that is off, one
- * that publishes no numbers, and an older API all look like that.
+ * How many players are on the regiment's game server right now (T-0321). Only for people
+ * who are signed in: the page around it leaves it out for guests, whom the API would refuse.
+ * It shows nothing at all while the number is not known: a server that is off, one that
+ * publishes no numbers, and an older API all look like that.
  */
 @Component({
     selector: 'hf-players-online',
@@ -31,7 +32,7 @@ export class PlayersOnlineComponent implements OnInit {
 
     private polling?: Subscription;
 
-    private readonly gameServer = inject(PublicGameServerService);
+    private readonly gameServer = inject(PlayersOnlineService);
     private readonly destroyRef = inject(DestroyRef);
 
     ngOnInit(): void {
