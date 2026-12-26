@@ -19,6 +19,11 @@ const BYTE_UNITS = ['Bytes', 'KiB', 'MiB', 'GiB', 'TiB'];
  */
 export function figuresOf(status: Partial<GameServerStatus>): Figure[] {
     return [
+        {
+            label: 'Players',
+            value: orUnknown(status.players?.online, String),
+            foot: limitLabel(status.players?.max, String),
+        },
         { label: 'Uptime', value: orUnknown(status.uptimeMs, formatUptime), foot: '' },
         {
             label: 'CPU',

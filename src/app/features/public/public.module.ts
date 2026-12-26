@@ -24,6 +24,7 @@ import { PublicNavComponent } from './public-nav/public-nav.component';
 import { PublicFooterComponent } from './public-footer/public-footer.component';
 import { LegalComponent } from './legal/legal.component';
 import { NotFoundComponent } from './not-found/not-found.component';
+import { PlayersOnlineComponent } from './players-online/players-online.component';
 
 /**
  * The public site (T-0287) — everything a visitor or an ordinary member uses.
@@ -158,6 +159,7 @@ const routes: Routes = [
         PublicFooterComponent,
         LegalComponent,
         NotFoundComponent,
+        PlayersOnlineComponent,
     ],
     imports: [
         CommonModule,

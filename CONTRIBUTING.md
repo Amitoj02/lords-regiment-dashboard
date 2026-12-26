@@ -29,7 +29,7 @@ The backend's `docker-compose.yml` builds its `web` service from
 `context: ../lords-regiment-dashboard`, so that layout is load-bearing for local
 Docker runs. (CI and production don't rely on it — both build from GHCR images.)
 
-**This app has no stub data.** Of the 18 services in `src/app/core/services/`, 15
+**This app has no stub data.** Of the 19 services in `src/app/core/services/`, 16
 call `HttpClient` against the real API, and the others make no requests. The
 remaining `of(...)` calls are `catchError` fallbacks and one default storage
 policy — do not "wire them up", they are already wired. `src/app/core/models/` mirrors the API's response shapes; the

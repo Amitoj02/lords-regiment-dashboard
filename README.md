@@ -64,7 +64,7 @@ Four areas. The member screens have moved to the public site (`/roster`, `/me`, 
 
 | Route                                 | What the visitor does                                                                                                                                                                                                            |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/` · `/home`                         | Marketing landing: admin-authored hero banner and quote, regiment name and mission statement, live stats, the next three events, three recent gallery items, a Discord invite CTA (hidden when unconfigured) and "Apply to Join" |
+| `/` · `/home`                         | Landing: admin-authored hero banner and quote, regiment name and mission, players online now, live stats, the next three events, three recent gallery items, a Discord invite CTA (hidden when unconfigured) and "Apply to Join" |
 | `/events`                             | Public calendar split into ongoing / upcoming / previous with RSVP counts; each card deep-links into the member event page when you're signed in, otherwise to `/login`                                                          |
 | `/gallery`                            | Approved community media — All / Images / Videos / Links tabs, plus a tag filter bar with a top-five-and-more expander                                                                                                           |
 | `/gallery/:id`                        | Full item view with embed, submitter, date, tags and caption; holders of `moderate_gallery` get an inline edit-and-delete panel right there                                                                                      |
@@ -247,7 +247,7 @@ Four decisions shape everything else in this repo.
 
 **Guards degrade, they never throw.** `guildGuard` runs against a 2500 ms navigation budget: a slow, failed or degraded check resolves to the verdict already held, so it can neither block anyone nor log them out. Its allowlist (`GATE_ALLOWED_URLS`) is empty today: your own profile and the account deletion, which Discord's developer terms require to stay reachable, moved to the public site, where this guard doesn't run. The recheck window is five minutes, the status call times out at eight seconds, concurrent callers share one in-flight request, and `isGuildGated()` compares `guildGateEnabled === true` explicitly so an older payload fails **open** rather than locking people out.
 
-**Eighteen root-provided services** in [`src/app/core/services/`](./src/app/core/services) cover every API area; fifteen of them talk to the API, and `SeoService`, `ToastService` and `VideoPosterService` make no requests at all. There is no stub data left in this app — a remaining `of(...)` is almost always a `catchError` fallback (plus one default storage policy). Nothing here is waiting to be wired up.
+**Nineteen root-provided services** in [`src/app/core/services/`](./src/app/core/services) cover every API area; sixteen of them talk to the API, and `SeoService`, `ToastService` and `VideoPosterService` make no requests at all. There is no stub data left in this app — a remaining `of(...)` is almost always a `catchError` fallback (plus one default storage policy). Nothing here is waiting to be wired up.
 
 **Uploads never touch the API.** `StorageService` fetches a cached policy, asks the API for a presigned PUT, then writes the bytes **straight to object storage** across nine targets (`member-avatar`, `member-banner`, `event-banner`, `medal-image`, `rank-image`, `gallery`, `gallery-poster`, `regiment-hero-banner`, `regiment-login-banner`). Per-target size and MIME caps come from `GET /storage/policy`, cached with `shareReplay(1)` behind a shipped default.
 
@@ -263,7 +263,7 @@ src/
 │   │   ├── guards/              # 10 functional CanActivateFn
 │   │   ├── interceptors/        # jwt.interceptor.ts
 │   │   ├── models/              # TS interfaces mirroring API responses
-│   │   ├── services/            # 18 root services (15 of them talk to the API)
+│   │   ├── services/            # 19 root services (16 of them talk to the API)
 │   │   ├── title/               # AppTitleStrategy + PageTitleService
 │   │   └── core.module.ts       # no providers; exists only to throw if imported twice
 │   ├── shared/                  # SharedModule
