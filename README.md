@@ -403,7 +403,7 @@ npm audit fix         # transitive advisories, without breaking changes
 
 Move the whole Angular toolchain in one commit or none of it, and run the full local gate (`format:check`, `lint`, `build`, `test:ci`) before pushing — the same four steps CI runs.
 
-The `overrides` block in `package.json` pins `qs` and `uuid` past their advisories. Both are transitive dev-only dependencies of `@angular-devkit/build-angular` — `qs` through `webpack-dev-server`'s and karma's copies of `express`/`body-parser`, `uuid` through `sockjs`, the dev server's websocket fallback. Neither reaches the production bundle, which is static files served by nginx. npm could not hoist a fixed version on its own (`fixAvailable: false` for `uuid`), so the override is the only way to reach a clean `npm audit` short of replacing the builder. Drop both the day this repo moves from the deprecated webpack builder to `@angular/build`, which does not pull `webpack-dev-server` at all.
+The `overrides` block in `package.json` lifts `qs`, `http-proxy-middleware` and `terser` past their advisories. All three are transitive dev-only dependencies: `@angular-devkit/build-angular` pins the last two to exact versions, and `qs` comes through karma's and `webpack-dev-server`'s copies of `express`/`body-parser`. None of them reaches the production bundle, which is static files served by nginx. Drop an override once `npm audit` stays clean without it, and revisit all of them the day this repo moves from the deprecated webpack builder to `@angular/build`.
 
 <details>
 <summary><strong>Traps that have cost real time</strong></summary>
