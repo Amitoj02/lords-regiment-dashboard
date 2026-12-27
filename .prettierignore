@@ -16,8 +16,7 @@
 /src/assets
 
 # Tooling / machine-managed files — not application source, and must not be rewritten:
-#   - Blueframe state is machine-managed (protocol requires minimal diffs / preserved key order)
-#   - CLAUDE.md contains managed markers that must not be reformatted
+#   - CLAUDE.md is guidance for AI agents
 #   - .claude/ holds agent commands & vendored skills, not team-maintained source
 #   - .design-sync/ holds the /design-sync inputs for the design-reference kit
 #     (which is itself ignored above). Reformatting is not merely pointless here,
@@ -25,7 +24,6 @@
 #     previews/*.tsx, so rewriting them invalidates all 17 verified previews and
 #     forces a full re-capture and re-grade on the next sync. fonts/ is vendored
 #     Google Fonts output.
-/.blueframe
 /.claude
 /CLAUDE.md
 /.design-sync

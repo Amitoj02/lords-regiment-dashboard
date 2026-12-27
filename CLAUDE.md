@@ -21,7 +21,7 @@ Key files to consult in the backend repo:
 - `src/auth/dto/current-user.dto.ts` — the `CurrentUser` projection returned by `GET /api/auth/me`, which this app's `AuthService` consumes.
 - `README.md` — auth flow (Discord OAuth2 → JWT), route table, and local setup.
 
-Auth handoff: on Discord sign-in the backend redirects to `http://localhost:4200/auth/callback` (success) or `/login` (failure). Both repos are grouped in the Blueframe workspace **`lords-dashboard`** — run `bf serve lords-dashboard` for combined project state and cross-repo drift.
+Auth handoff: on Discord sign-in the backend redirects to `http://localhost:4200/auth/callback` (success) or `/login` (failure).
 
 ## UI/UX Reference — ALWAYS consult first
 
@@ -169,46 +169,3 @@ without `'unsafe-hashes'`, so weakening the CSP is the wrong trade for ~18 kB of
 
 This fails **only in production**: `development` sets `optimization: false` (no inliner), and
 `ng serve` sends no CSP header. Do not "re-enable an optimization" here without a CSP change first.
-
-<!-- blueframe:start -->
-## Blueframe state protocol (managed — do not edit inside these markers)
-
-This repo uses **Blueframe**. Its machine-readable project state lives in
-`.blueframe/state.json` and is the single source of truth for task status.
-
-**At the start of every session:** read `.blueframe/state.json`. Focus on
-tasks with status `in_progress`, any open `questions`, pending `testPlan`
-items, and `notesForNextSession`.
-
-**Before ending any session,** reconcile `.blueframe/state.json`:
-- Advance task `status` values to reflect what actually happened
-  (`planned → in_progress → questionnaire → review → test → deploy_ready → deployed`;
-  use `blocked`/`archived` as off-ramps). Work that has landed on the default
-  branch is `deployed` (the Orbit Sun only absorbs `deployed` — don't leave
-  merged work parked at `deploy_ready`).
-- Add newly discovered work as new tasks. **Never reuse or collide task ids**
-  (`T-####`); allocate the next unused number.
-- Record anything you deliberately did NOT do in `skippedByClaude` (short
-  plain-string notes — never objects).
-- Update `testPlan` items and add `regressionRisk` entries (status `open`)
-  for any shared code you touched.
-- Re-check open `regressionRisk` entries: if new commits show a risk was
-  addressed or retired, mark it `resolved` with `resolvedAt`, `resolvedBy`,
-  and a short evidence `note`; otherwise leave it `open`. Link a fix task
-  to the risk it retires via `resolvesRisk` (`"<taskId>#<riskIndex>"`).
-- Set `lastSyncedCommit` to the current `git rev-parse HEAD` and
-  `lastSyncedAt` to now.
-- Write a concise `notesForNextSession` handoff to your future self.
-- Append a `history` entry for each status change.
-
-Give each task a Project-Manager hierarchy so the Orbit PM lens shows one
-node per *feature*, not per task: `area` = module / bounded context (~3–8
-per repo, never one repo-wide area; a monorepo package name is a fine
-module), `feature` = the durable capability (reused across every task on it),
-`subfeature` = a specific control. Cross-repo dependencies use
-`"<repoKey>:T-####"` in `dependsOn`; bare ids are local to this repo.
-
-Keep diffs **minimal** and preserve existing key order. Do not touch content
-in CLAUDE.md outside these markers.
-<!-- blueframe:end -->
-
