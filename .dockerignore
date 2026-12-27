@@ -6,7 +6,6 @@ dist
 *.log
 .vscode
 .idea
-.blueframe
 e2e
 test-results
 task-dashboard
